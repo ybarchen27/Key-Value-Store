@@ -1,4 +1,5 @@
 import asyncio
+from http.cookiejar import CookieJar
 from typing import Any, Dict, List
 
 import aiohttp
