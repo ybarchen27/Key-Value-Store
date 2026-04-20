@@ -33,6 +33,7 @@ class KVSTestFixture:
         self.node_count = node_count
         self.clients: list[KVSClient] = []
         self.log = log
+        conductor._parent = self
 
     def spawn_cluster(self):
         self.log("\n> SPAWN CLUSTER")
@@ -157,7 +158,7 @@ class KVSClient:
         self, view: dict[str, List[Dict[str, Any]]], timeout: float | None = None
     ) -> aiohttp.ClientResponse:
         self.last_view = view
-        request_body = {"view": view}
+        request_body = view
 
         async with aiohttp.ClientSession() as session:
             async with session.put(
@@ -185,6 +186,6 @@ class KVSClient:
             for node in self.last_view[shard_key]:
                 node["address"] = flattened_current_view[node["id"]]
 
-        request_body = {"view": self.last_view}
+        request_body = self.last_view
         log(f"Sending new view: {self.last_view}")
         return requests.put(f"{self.base_url}/view", json=request_body, timeout=timeout)
