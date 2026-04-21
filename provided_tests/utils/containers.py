@@ -236,7 +236,7 @@ class ClusterConductor:
         return self.nodes[index].external_endpoint()
 
     # create a cluster of nodes on the base network
-    def spawn_cluster(self, node_count: int) -> None:
+    def spawn_cluster(self, node_count: int, n: int = 10) -> None:
         self.log(f"spawning cluster of {node_count} nodes")
 
         # delete base network if it exists
@@ -259,7 +259,7 @@ class ClusterConductor:
             node_name = self._node_name(i)
             port = 8081  # internal port
 
-            node = self._spawn_node(i, port)
+            node = self._spawn_node(i, port, n)
             # store container metadata
             self.nodes.append(node)
             self.shards[DEFAULT_SHARD_NAME].append(node)
@@ -285,6 +285,7 @@ class ClusterConductor:
         self,
         i: int,
         port: int = 8081,
+        n: int = 10,
     ) -> ClusterNode:
         node_name = self._node_name(i)
         # start container detached from networks
@@ -296,6 +297,8 @@ class ClusterConductor:
             node_name,
             "--env",
             f"NODE_IDENTIFIER={i}",
+            "--env",
+            f"N={n}",
             "-p",
             f"{port}",
             self.base_image,
