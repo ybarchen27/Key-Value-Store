@@ -1,6 +1,48 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.cookies import SimpleCookie
+import json
+import os
+ 
+NODE_ID = int(os.environ.get("NODE_IDENTIFIER", 0))
+N = int(os.environ.get("N", 5))
+ 
+# store[key] = {"value": bytes, "vc": {node_id: counter}, "node": node_id}
+store = {}
+ 
+# Known peers from /view: [{"address": "ip:port", "id": node_id}, ...]
+peers = []
+ 
+# This node's current logical counter
+my_counter = 0
 
-store = {} # A global dictionary to store key-value pairs
+# ---------------------------------------------------------------------------
+# Vector clock helpers
+# ---------------------------------------------------------------------------
+ 
+def vc_compare(a, b):
+    """
+    Compare two vector clocks a and b.
+    Returns 'before', 'after', 'equal', or 'concurrent'.
+    """
+
+# ---------------------------------------------------------------------------
+# Cookie helpers
+# ---------------------------------------------------------------------------
+ 
+def parse_cookie(headers):
+    """
+    Parse the Cookie header from an incoming request.
+    Returns the client's causal context as a dict:
+      {key: {"vc": {node_id(int): counter}, "node": node_id(int)}}
+    Returns {} if no cookie or cookie is malformed.
+    """
+
+def make_cookie(context):
+    """
+    Encode a causal context dict into a Set-Cookie header value string.
+    context: {key: {"vc": {node_id: counter}, "node": node_id}}
+    """
+
 
 class Handler(BaseHTTPRequestHandler):
     
