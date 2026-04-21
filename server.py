@@ -21,9 +21,30 @@ my_counter = 0
  
 def vc_compare(a, b):
     """
+    Yuval Bar-Chen
     Compare two vector clocks a and b.
     Returns 'before', 'after', 'equal', or 'concurrent'.
     """
+    pass
+
+def vc_merge(a, b):
+    """
+    Amisha Kandi
+    Returns a new vector clock that is the element-wise max of a and b.
+    Used on PUT to merge the client's context into the new write's version.
+    """
+    pass
+ 
+ 
+def should_503(client_context, key, stored_entry):
+    """
+    Darlene
+    Returns True if we must return 503.
+    Called during GET to check if our stored value is causally
+    behind what the client has already seen.
+    """
+    pass
+
 
 # ---------------------------------------------------------------------------
 # Cookie helpers
@@ -31,21 +52,36 @@ def vc_compare(a, b):
  
 def parse_cookie(headers):
     """
+    Jackson
     Parse the Cookie header from an incoming request.
     Returns the client's causal context as a dict:
       {key: {"vc": {node_id(int): counter}, "node": node_id(int)}}
     Returns {} if no cookie or cookie is malformed.
     """
+    pass
 
 def make_cookie(context):
     """
+    Jackson
     Encode a causal context dict into a Set-Cookie header value string.
     context: {key: {"vc": {node_id: counter}, "node": node_id}}
     """
+    pass
 
 
 class Handler(BaseHTTPRequestHandler):
-    
+
+    # GET /ping - amisha
+    # PUT /view - darlene
+    # PUT /data/key - jackson
+    # Get /data/key - yuval
+
+    """
+    Reminder:
+    Once you're done writing you part right tests for it.
+    """
+
+
     def do_GET(self):
         if self.path == "/ping": #if messge is empty
             self.send_response(200) # just send a response
