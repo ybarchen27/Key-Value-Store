@@ -1,5 +1,6 @@
 import asyncio
 from http.cookiejar import CookieJar
+from time import sleep
 from typing import Any, Dict, List
 
 import aiohttp
@@ -27,17 +28,29 @@ def create_json(metadata, value=None):
 
 
 class KVSTestFixture:
-    def __init__(self, conductor: ClusterConductor, dir, log: Logger, node_count: int):
+    def __init__(
+        self,
+        conductor: ClusterConductor,
+        dir,
+        log: Logger,
+        node_count: int,
+        sync_time: int = 10,
+    ):
         self.conductor = conductor
+        conductor._parent = self
         self.dir = dir
         self.node_count = node_count
         self.clients: list[KVSClient] = []
         self.log = log
         conductor._parent = self
+        self.sync_time = sync_time
+
+    def sleep_for_sync(self):
+        sleep(self.sync_time)
 
     def spawn_cluster(self):
         self.log("\n> SPAWN CLUSTER")
-        self.conductor.spawn_cluster(node_count=self.node_count)
+        self.conductor.spawn_cluster(node_count=self.node_count, n=self.sync_time)
 
         for i in range(self.node_count):
             ep = self.conductor.node_external_endpoint(i)
