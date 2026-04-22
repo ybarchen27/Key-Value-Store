@@ -434,17 +434,12 @@ class ClusterConductor:
                     f"Warning: Node {i} IP addr changed from {node.ip} to {container_ip}"
                 )
                 node.ip = container_ip
-                if CONTAINER_ENGINE == "podman" or REBROADCAST_VIEW == "true":
-                    if hasattr(self, "_parent"):
-                        self._parent.clients[
-                            node.index
-                        ].base_url = self.node_external_endpoint(node.index)
-                    view_changed = True
-        if (
-            (CONTAINER_ENGINE == "podman" or REBROADCAST_VIEW == "true")
-            and view_changed
-            and hasattr(self, "_parent")
-        ):
+                if hasattr(self, "_parent"):
+                    self._parent.clients[
+                        node.index
+                    ].base_url = self.node_external_endpoint(node.index)
+                view_changed = True
+        if view_changed and hasattr(self, "_parent"):
             self._parent.rebroadcast_view(self.get_view())
 
     def crash_machine(self, node_id: int) -> None:
