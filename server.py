@@ -2,10 +2,17 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 import json
 import os
+import base64
+import re
+import threading
  
 NODE_ID = int(os.environ.get("NODE_IDENTIFIER", 0))
 N = int(os.environ.get("N", 5))
- 
+COOKIE_NAME = "causal-context"
+KEY_RE = re.compile(r"^[0-9a-zA-Z-]{0,128}$")
+# used to protect shared data, because our servers are multi-threaded, multiple requests might happen at once
+store_lock = threading.Lock()
+dirty_keys = set()
 # store[key] = {"value": bytes, "vc": {node_id: counter}, "node": node_id}
 store = {}
  
@@ -58,6 +65,39 @@ def should_503(client_context, key, stored_entry):
     behind what the client has already seen.
     """
     pass
+# Since we used JSON to encode cookie, and JSON made the key to be string type, which will cause mismatch comparsion when decoding
+def normalize_vc(vc):
+    """
+    Jackson
+    Ensure vector clock keys/values are ints.
+    """
+    if vc is None:
+        return {}
+    out = {}
+    for k, v in vc.items():
+        out[int(k)] = int(v)
+    return out
+
+"""It used to determine which version of the key win during the eventual consistency merge
+jackson"""
+def entry_total_order_compare(a, b):
+    rel = vc_compare(a["vc"], b["vc"])
+    if rel == "before":
+        return -1
+    if rel == "after":
+        return 1
+    if rel == "equal":
+        if a["node"] < b["node"]:
+            return -1
+        if a["node"] > b["node"]:
+            return 1
+        return 0
+    # if concurrent, just tie-break by node_id
+    if a["node"] < b["node"]:
+        return -1
+    if a["node"] > b["node"]:
+        return 1
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +112,33 @@ def parse_cookie(headers):
       {key: {"vc": {node_id(int): counter}, "node": node_id(int)}}
     Returns {} if no cookie or cookie is malformed.
     """
-    pass
+    raw = headers.get("Cookie")
+    if not raw:
+        return {}
+
+    try:
+        # SimpleCookie is a cookie parser that understands the cookie format and turn it into object that can query by name
+        cookie = SimpleCookie()
+        cookie.load(raw)
+        morsel = cookie.get(COOKIE_NAME)
+        if morsel is None:
+            return {}
+        # convert the ascii string cookie to byte format
+        encoded = morsel.value.encode("ascii")
+        # (-len(encoded) % 4) used to calculate how many = padding needed for the so the base64 string length becomes a multiple of 4, because we previously removes all the padding to save the storage
+        decoded = base64.urlsafe_b64decode(encoded + b"=" * (-len(encoded) % 4))
+        # decode the bytes to the JSON text and json.load() turn JSON into python object
+        obj = json.loads(decoded.decode("utf-8"))
+
+        out = {}
+        for key, val in obj.items():
+            out[key] = {
+                "vc": normalize_vc(val.get("vc", {})),
+                "node": int(val.get("node", 0)),
+            }
+        return out
+    except Exception:
+        return {}
 
 def make_cookie(context):
     """
@@ -80,8 +146,45 @@ def make_cookie(context):
     Encode a causal context dict into a Set-Cookie header value string.
     context: {key: {"vc": {node_id: counter}, "node": node_id}}
     """
-    pass
+    serializable = {}
+    for key, val in context.items():
+        # get vector clock from val
+        raw_vc = val.get("vc", {})
+        # normalize vc to ensure all the key/val are int before transform to JSON
+        normalized_vc = normalize_vc(raw_vc)
+        # build a new vc dict with string keys for JSON
+        vc_dict = {}
+        for k, v in normalized_vc.items():
+            # make sure the key is string
+            new_key = str(int(k))
+            # make sure the val is int
+            new_value = int(v)
+            vc_dict[new_key] = new_value
+        # get node and ensure it's int
+        node_value = int(val.get("node", 0))
+        # build final structure for this key
+        serializable[key] = {
+            "vc": vc_dict,
+            "node": node_value
+        }
+    # cite: https://docs.python.org/3/library/json.html
+    # it compact the cookies and encode it to bytes format
+    raw = json.dumps(serializable, separators=(",", ":")).encode("utf-8")
+    # Because the cookie contains some characters like {} not ideal, so change it to safer bytes using urlsafe_b64encode(), and cookie need to be string, so change to ascii characters, and since base63 use "=" at padding, which is redundant for storage, so remove it
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    # path=/ is cookie attribute, means send this cookie to all paths on this server
+    return f"{COOKIE_NAME}={encoded}; Path=/"
 
+# Internal helpers
+def choose_winner(current, incoming):
+    """
+    Return whichever entry is later in the total order.
+    """
+    if current is None:
+        return incoming
+    if entry_total_order_compare(incoming, current) > 0:
+        return incoming
+    return current
 
 class Handler(BaseHTTPRequestHandler):
 
@@ -137,12 +240,56 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200) # just send a response
             self.end_headers()
         elif self.path.startswith("/data/"): #if messege contains data
-            key = self.path[len("/data/"):] #get key from data
-            length = int(self.headers.get("Content-Length", 0)) #get length of value
-            value = self.rfile.read(length) #read the value
-            store[key] = value #store value with key
-            self.send_response(200) #regular response
-            self.end_headers()
+            # extract the key from the path
+            key = self.path[len("/data/"):]
+            if not KEY_RE.fullmatch(key):
+                self._send_empty(400)
+                return
+            # get the length of the request body
+            length = int(self.headers.get("Content-Length", "0"))
+            # get the request body content
+            value = self.rfile.read(length)
+
+            try:
+                value.decode("ascii")
+            except UnicodeDecodeError:
+                self._send_empty(400)
+                return
+            
+            client_context = parse_cookie(self.headers)
+            
+            with store_lock:
+                # Increase the write counter by 1
+                my_counter += 1
+
+                merged_vc = {}
+                # merge the write history the client already seen into one vector clock with the new write
+                for seen in client_context.values():
+                    merged_vc = vc_merge(merged_vc, seen.get("vc", {}))
+
+                merged_vc[NODE_ID] = my_counter
+                # build new entry for the key
+                entry = {
+                    "value": value,
+                    "vc": merged_vc,
+                    "node": NODE_ID,
+                }
+                # compare the new entry with the existed version in the store and store the newer version
+                current = store.get(key)
+                winner = choose_winner(current, entry)
+                store[key] = winner
+                # mark the key that later use for eventual consistency replication
+                dirty_keys.add(key)
+                # update the client's context for the key
+                client_context[key] = {
+                    "vc": dict(winner["vc"]),
+                    "node": winner["node"],
+                }
+            # send the updated cookie back to the client
+            self._send_empty(200, cookie_value=make_cookie(client_context))
+            return
+
+        self._send_empty(404)
 
 if __name__ == "__main__":
     server = HTTPServer(("0.0.0.0", 8081), Handler)
