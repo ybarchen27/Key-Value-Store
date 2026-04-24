@@ -1,0 +1,24 @@
+## Dependencies
+
+## How you did eventual consistency (syncing between your servers)
+
+## How you did causal convergence (which tiebreaking strategy, what you put in your cookie, etc)
+
+## Your server's architecture (what directories/files do what)
+
+## How you tested your code (cite your classmates here if you used their tests!)
+
+## Which group members did what
+
+### Jackson
+1. make_cookie() function that writes the updated causal history into a cookie and sends it to the client
+2. parse_cookie() function that read the causal history send from the client's request
+3. normalize_vc() function that ensure the vector clock key and values are always int, because we used JSON to encode the cookie and JSON will made the key to be string type, which will caused the type mismatch for the int key as we initially stored in the store
+4. entry_total_order_compare() function used to determine which version of the key win during the eventual consistency merge
+5. The implementation of PUT /data/{key}
+
+### Amisha
+
+### yuval
+
+### Darlene
