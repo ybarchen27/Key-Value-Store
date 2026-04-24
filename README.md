@@ -11,6 +11,7 @@
 ## Which group members did what
 
 ### Jackson
+
 1. make_cookie() function that writes the updated causal history into a cookie and sends it to the client
 2. parse_cookie() function that read the causal history send from the client's request
 3. normalize_vc() function that ensure the vector clock key and values are always int, because we used JSON to encode the cookie and JSON will made the key to be string type, which will caused the type mismatch for the int key as we initially stored in the store
@@ -19,6 +20,10 @@
 
 ### Amisha
 
-### yuval
+1. vc_merge() function that merges two vector clocks by doing a per element max of each node's counter, used during PUT requests to combine the client's causal history into the new write's vector clock
+2. GET /ping endpoint that returns a 200 status code to confirm the server is alive and reachable
+3.
+
+### Yuval
 
 ### Darlene
