@@ -1,14 +1,13 @@
-from ..utils.containers import ClusterConductor
-from ..utils.kvs_api import KVSClient, KVSTestFixture
-from ..utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.util import Logger
 
-# 5) Empty value — PUT with an empty body, then GET should return empty body with 200
 
-def put_empty(conductor: ClusterConductor, dir, log: Logger):
+def put_and_get(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
 
-        r = client.put("test1", "")
+        r = client.put("test1", "hello")
         assert r.status_code == 200, (
             f"expected put status code to be 200, got {r.status_code}"
         )
@@ -17,7 +16,7 @@ def put_empty(conductor: ClusterConductor, dir, log: Logger):
         assert r.status_code == 200, (
             f"expected get status code to be 200, got {r.status_code}"
         )
-        assert r.text == ""
+        assert r.text == "hello"
 
         conductor.dump_all_container_logs(dir)
 

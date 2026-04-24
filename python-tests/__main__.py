@@ -18,17 +18,23 @@ import re
 import sys
 from datetime import datetime
 
-from .tests.hello import hello_cluster
-from .tests.put_and_get import put_and_get
-from .tests.update import update
-from .tests.not_here import not_here
-from .tests.ping_empty_body import ping_empty_body
-from .tests.put_empty import put_empty
-from .tests.key_with_dash import key_with_dash
-from .tests.test_view import test_view
-from .tests.test_update_and_get import test_update_and_get
-from .tests.test_max_length_key import test_max_length_key
-from .tests.test_reponse_time import test_response_time
+#asgn1
+from .tests.asgn1.hello import hello_cluster
+from .tests.asgn1.put_and_get import put_and_get
+from .tests.asgn1.update import update
+from .tests.asgn1.not_here import not_here
+from .tests.asgn1.ping_empty_body import ping_empty_body
+from .tests.asgn1.put_empty import put_empty
+from .tests.asgn1.key_with_dash import key_with_dash
+from .tests.asgn1.test_view import test_view
+from .tests.asgn1.test_update_and_get import test_update_and_get
+from .tests.asgn1.test_max_length_key import test_max_length_key
+from .tests.asgn1.test_reponse_time import test_response_time
+
+#asgn2
+from .tests.asgn2.test_vc_compare import test_vc_compare
+
+#utils
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
 from .utils.util import Logger, global_logger, log
@@ -41,17 +47,19 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    TestCase("hello cluster", hello_cluster),
-    TestCase("put and get", put_and_get),
-    TestCase("updates", update),
-    TestCase("not here", not_here),
-    TestCase("ping empty body", ping_empty_body),
-    TestCase("put empty", put_empty),
-    TestCase("key with dash", key_with_dash),
-    TestCase("test view", test_view),
-    TestCase("test update and get", test_update_and_get),
-    TestCase("test max length key", test_max_length_key),
-    TestCase("test response time", test_response_time),
+    TestCase("asgn1: hello cluster", hello_cluster),
+    TestCase("asgn1: put and get", put_and_get),
+    TestCase("asgn1: updates", update),
+    TestCase("asgn1: not here", not_here),
+    TestCase("asgn1: ping empty body", ping_empty_body),
+    TestCase("asgn1: put empty", put_empty),
+    TestCase("asgn1: key with dash", key_with_dash),
+    TestCase("asgn1: test view", test_view),
+    TestCase("asgn1: test update and get", test_update_and_get),
+    TestCase("asgn1: test max length key", test_max_length_key),
+    TestCase("asgn1: test response time", test_response_time),
+    
+    TestCase("asgn2: test_vc_compare", test_vc_compare),
 ]
 
 
