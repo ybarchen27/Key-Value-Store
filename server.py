@@ -54,7 +54,14 @@ def vc_merge(a, b):
     Returns a new vector clock that is the element-wise max of a and b.
     Used on PUT to merge the client's context into the new write's version.
     """
-    pass
+    res = {} # build merged clock
+    # makes a list of all node IDs from both vector clocks
+    allKeys = list(a.keys()) + list(b.keys())
+    for k in allKeys:
+        # for each node, takes the higher count between the two clocks
+        # if a node is missing from one clock, treat it as 0
+        res[k] = max(a.get(k, 0), b.get(k, 0))
+    return res
  
  
 def should_503(client_context, key, stored_entry):
