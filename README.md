@@ -1,10 +1,19 @@
 ## Dependencies
 
+1. Python 3
+2. Docker
+
 ## How you did eventual consistency (syncing between your servers)
 
 ## How you did causal convergence (which tiebreaking strategy, what you put in your cookie, etc)
 
 ## Your server's architecture (what directories/files do what)
+
+1. `server.py` — the main server file containing all key-value store logic including:
+   - Vector clock helpers for tracking causal history
+   - Cookie encoding/decoding for passing causal metadata to clients
+   - HTTP request handlers for `/ping`, `/view`, `/data/{key}`
+2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
 
 ## How you tested your code (cite your classmates here if you used their tests!)
 
@@ -22,7 +31,6 @@
 
 1. vc_merge() function that merges two vector clocks by doing a per element max of each node's counter, used during PUT requests to combine the client's causal history into the new write's vector clock
 2. GET /ping endpoint that returns a 200 status code to confirm the server is alive and reachable
-3.
 
 ### Yuval
 
