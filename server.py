@@ -205,7 +205,6 @@ class Handler(BaseHTTPRequestHandler):
     Once you're done writing you part right tests for it.
     """
 
-
     def do_GET(self):
         if self.path == "/ping":
             self.send_response(200)
