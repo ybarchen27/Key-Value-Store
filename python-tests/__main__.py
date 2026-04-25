@@ -33,6 +33,13 @@ from .tests.asgn1.test_reponse_time import test_response_time
 
 #asgn2
 from .tests.asgn2.test_vc_compare import test_vc_compare
+from .tests.asgn2.bob_smells import causal_bob_smells
+from .tests.asgn2.get_200_return_value import get_200_returns_value
+from .tests.asgn2.get_200_sets_cookie import get_200_sets_cookie
+from .tests.asgn2.get_404 import get_404
+from .tests.asgn2.get_503_store_behind import get_503_store_behind
+from .tests.asgn2.get_503_store_empty import get_503_store_empty
+from .tests.asgn2.get_ping import get_ping
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -59,7 +66,14 @@ tests = [
     TestCase("asgn1: test max length key", test_max_length_key),
     TestCase("asgn1: test response time", test_response_time),
     
-    TestCase("asgn2: test_vc_compare", test_vc_compare),
+    TestCase("asgn2: virtual clock compare", test_vc_compare),
+    TestCase("asgn2: bob smells", causal_bob_smells),
+    TestCase("asgn2: 200 returns value", get_200_returns_value),
+    TestCase("asgn2: 200 sets cookie", get_200_sets_cookie),
+    TestCase("asgn2: get 404", get_404),
+    TestCase("asgn2: 503 store behind", get_503_store_behind),
+    TestCase("asgn2: 503 store empty", get_503_store_empty),
+    TestCase("asgn2: get ping", get_ping),
 ]
 
 
