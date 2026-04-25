@@ -71,7 +71,23 @@ def should_503(client_context, key, stored_entry):
     Called during GET to check if our stored value is causally
     behind what the client has already seen.
     """
-    pass
+    seen_entry = client_context.get(key)
+    if seen_entry is None:
+        return False
+
+    seen_vc = normalize_vc(seen_entry.get("vc", {}))
+
+    # If the client has already observed some version of this key, replying
+    # with "no value yet" would move the client backward in causal history.
+    if stored_entry is None:
+        return True
+
+    stored_vc = normalize_vc(stored_entry.get("vc", {}))
+    relation = vc_compare(stored_vc, seen_vc)
+
+    # Returning an older version would violate causal consistency. Equal,
+    # newer, or concurrent values are all allowed by the assignment spec.
+    return relation == "before"
 # Since we used JSON to encode cookie, and JSON made the key to be string type, which will cause mismatch comparsion when decoding
 def normalize_vc(vc):
     """
@@ -243,8 +259,26 @@ class Handler(BaseHTTPRequestHandler):
     
     def do_PUT(self):
         if self.path == "/view": #if messge is empty
+            global peers
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+
+            try:
+                body = json.loads(raw.decode("utf-8")) if raw else {}
+                new_peers = []
+                for node in body.get("defaultShard", []):
+                    new_peers.append({
+                        "address": node["address"],
+                        "id": int(node["id"]),
+                    })
+                with store_lock:
+                    peers = new_peers
+            except Exception:
+                with store_lock:
+                    peers = []
             self.send_response(200) # just send a response
             self.end_headers()
+            return
         elif self.path.startswith("/data/"): #if messege contains data
             # extract the key from the path
             key = self.path[len("/data/"):]
