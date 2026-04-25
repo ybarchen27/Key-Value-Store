@@ -6,7 +6,7 @@ def test_get_ping(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
  
-        
+        #checks for ping
         r = client.ping()
         assert r.status_code == 200, (
             f"expected 200 for ping, got {r.status_code}"
