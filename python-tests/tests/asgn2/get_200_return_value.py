@@ -3,7 +3,7 @@ from ...utils.kvs_api import KVSClient, KVSTestFixture
 from ...utils.util import Logger
  
  
-def test_get_200_returns_value(conductor: ClusterConductor, dir, log: Logger):
+def get_200_returns_value(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
  
