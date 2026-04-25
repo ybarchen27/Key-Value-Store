@@ -5,7 +5,7 @@ from ...utils.kvs_api import KVSClient, KVSTestFixture
 from ...utils.util import Logger
  
  
-def test_get_503_store_empty(conductor: ClusterConductor, dir, log: Logger):
+def get_503_store_empty(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=2) as fx:
         fx.broadcast_view(conductor.get_view())
  
