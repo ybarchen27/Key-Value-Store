@@ -260,6 +260,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if self.path == "/view": #if messge is empty
             global peers
+            global my_counter
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
 
@@ -283,7 +284,8 @@ class Handler(BaseHTTPRequestHandler):
             # extract the key from the path
             key = self.path[len("/data/"):]
             if not KEY_RE.fullmatch(key):
-                self._send_empty(400)
+                self.send_response(400)
+                self.end_headers()
                 return
             # get the length of the request body
             length = int(self.headers.get("Content-Length", "0"))
@@ -293,7 +295,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 value.decode("ascii")
             except UnicodeDecodeError:
-                self._send_empty(400)
+                self.send_response(400)
+                self.end_headers()
                 return
             
             client_context = parse_cookie(self.headers)
@@ -326,10 +329,13 @@ class Handler(BaseHTTPRequestHandler):
                     "node": winner["node"],
                 }
             # send the updated cookie back to the client
-            self._send_empty(200, cookie_value=make_cookie(client_context))
+            self.send_response(200)
+            self.send_header("Set-Cookie", make_cookie(client_context))
+            self.end_headers()
             return
 
-        self._send_empty(404)
+        self.send_response(404)
+        self.end_headers()
 
 if __name__ == "__main__":
     server = HTTPServer(("0.0.0.0", 8081), Handler)

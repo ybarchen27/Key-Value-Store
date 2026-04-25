@@ -25,7 +25,7 @@
 2. parse_cookie() function that read the causal history send from the client's request
 3. normalize_vc() function that ensure the vector clock key and values are always int, because we used JSON to encode the cookie and JSON will made the key to be string type, which will caused the type mismatch for the int key as we initially stored in the store
 4. entry_total_order_compare() function used to determine which version of the key win during the eventual consistency merge
-5. The implementation of PUT /data/{key}
+5. The implementation of PUT /data/{key} endpoint
 
 ### Amisha
 
