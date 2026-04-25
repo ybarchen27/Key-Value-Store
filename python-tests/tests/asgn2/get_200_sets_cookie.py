@@ -6,7 +6,7 @@ def test_get_200_sets_cookie(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
  
-    
+        #checks if the cookie is set accordingly
         r = client.put("alice", "bob smells")
         assert r.status_code == 200, (
             f"expected 200 for put, got {r.status_code}"

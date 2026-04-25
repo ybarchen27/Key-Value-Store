@@ -24,17 +24,17 @@ def test_get_503_store_empty(conductor: ClusterConductor, dir, log: Logger):
             f"expected 200 for put, got {r.status_code}"
         )
  
-        
+        #client b reads alice from node 0
         r = client_b.get(0, "alice")
         assert r.status_code == 200, (
             f"expected 200 for get, got {r.status_code}"
         )
  
-        
+        #client b aks node 1 for "alice" returns nothing due to partition
         r = client_b.get(1, "alice", timeout=10)
         assert r.status_code == 503, (
             f"expected 503 for causally stale get, got {r.status_code}"
-        )
+        ) #node 1 returns 503 because the key exists it doesn't have it yet
  
         conductor.dump_all_container_logs(dir)
  

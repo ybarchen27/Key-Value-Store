@@ -7,7 +7,7 @@ def test_get_200_returns_value(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
  
-
+        #checks if value is returned
         r = client.put("alice", "bob smells")
         assert r.status_code == 200, (
             f"expected 200 for put, got {r.status_code}"

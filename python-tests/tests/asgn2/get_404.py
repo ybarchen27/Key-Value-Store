@@ -6,7 +6,7 @@ def test_get_404(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         client = fx.clients[0]
  
-        
+        #tests if a missing key gets 404 error code
         r = client.get("alice")
         assert r.status_code == 404, (
             f"expected 404 for missing key, got {r.status_code}"
