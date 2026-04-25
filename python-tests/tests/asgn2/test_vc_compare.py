@@ -4,7 +4,9 @@ from ...utils.util import Logger
 from server import vc_compare
 
 def test_vc_compare():
-    
+
+
+    #tests vc_compare() makes sure it give the exepect results depdning on values
     assert vc_compare({0: 1, 1: 1}, {0: 1, 1: 1}) == "equal"
 
     assert vc_compare({0: 1, 1: 0}, {0: 1, 1: 1}) == "before"
