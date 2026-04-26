@@ -46,7 +46,8 @@ class KVSMultiClient:
                 timeout=timeout,
                 cookies=self.cookie_jar,
             )
-            self.cookie_jar = res.cookies
+            for cookie in res.cookies:
+                self.cookie_jar.set_cookie(cookie)
             return res
         except requests.exceptions.Timeout:
             r = requests.Response()
@@ -68,7 +69,8 @@ class KVSMultiClient:
                 timeout=timeout,
                 cookies=self.cookie_jar,
             )
-            self.cookie_jar = res.cookies
+            for cookie in res.cookies:
+                self.cookie_jar.set_cookie(cookie)
             return res
         except requests.exceptions.Timeout:
             r = requests.Response()
