@@ -3,10 +3,11 @@ from ...utils.kvs_api import KVSClient, KVSTestFixture
 from ...utils.util import Logger
 from server import vc_compare
 
-def test_vc_compare():
+def test_vc_compare(conductor: ClusterConductor, dir, log: Logger):
 
 
     #tests vc_compare() makes sure it give the exepect results depdning on values
+
     assert vc_compare({0: 1, 1: 1}, {0: 1, 1: 1}) == "equal"
 
     assert vc_compare({0: 1, 1: 0}, {0: 1, 1: 1}) == "before"
@@ -21,6 +22,4 @@ def test_vc_compare():
     assert vc_compare({}, {0: 1}) == "before"
     assert vc_compare({}, {}) == "equal"
 
-    print("all vc_compare tests passed")
-
-test_vc_compare()
+    return True, "ok"

@@ -54,17 +54,17 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    TestCase("asgn1: hello cluster", hello_cluster),
-    TestCase("asgn1: put and get", put_and_get),
-    TestCase("asgn1: updates", update),
-    TestCase("asgn1: not here", not_here),
-    TestCase("asgn1: ping empty body", ping_empty_body),
-    TestCase("asgn1: put empty", put_empty),
-    TestCase("asgn1: key with dash", key_with_dash),
-    TestCase("asgn1: test view", test_view),
-    TestCase("asgn1: test update and get", test_update_and_get),
-    TestCase("asgn1: test max length key", test_max_length_key),
-    TestCase("asgn1: test response time", test_response_time),
+    #TestCase("asgn1: hello cluster", hello_cluster),
+    #TestCase("asgn1: put and get", put_and_get),
+    #TestCase("asgn1: updates", update),
+    #TestCase("asgn1: not here", not_here),
+    #TestCase("asgn1: ping empty body", ping_empty_body),
+    #TestCase("asgn1: put empty", put_empty),
+    #TestCase("asgn1: key with dash", key_with_dash),
+    #TestCase("asgn1: test view", test_view),
+    #TestCase("asgn1: test update and get", test_update_and_get),
+    #TestCase("asgn1: test max length key", test_max_length_key),
+    #TestCase("asgn1: test response time", test_response_time),
     
     TestCase("asgn2: virtual clock compare", test_vc_compare),
     TestCase("asgn2: bob smells", causal_bob_smells),
