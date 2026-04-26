@@ -7,9 +7,9 @@ from typing import Any, Dict, List
 import aiohttp
 import requests
 
-from python_tests.utils.containers import ClusterConductor
-from pyhton_tests.utils.kvs_api import DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
-from puthon_tests.utils.util import Logger
+from ..utils.containers import ClusterConductor
+from ..utils.kvs_api import DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
+from ..utils.util import Logger
 
 
 class KVSMultiClient:

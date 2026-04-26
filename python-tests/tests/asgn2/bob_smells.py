@@ -1,5 +1,4 @@
-from provided_tests.utils.kvs_multi_client import KVSMultiClient
-
+from ...utils.kvs_multi_client import KVSMultiClient
 from ...utils.containers import ClusterConductor
 from ...utils.kvs_api import KVSClient, KVSTestFixture
 from ...utils.util import Logger
