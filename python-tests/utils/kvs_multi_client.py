@@ -7,9 +7,9 @@ from typing import Any, Dict, List
 import aiohttp
 import requests
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
-from provided_tests.utils.util import Logger
+from python_tests.utils.containers import ClusterConductor
+from pyhton_tests.utils.kvs_api import DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
+from puthon_tests.utils.util import Logger
 
 
 class KVSMultiClient:
@@ -46,12 +46,8 @@ class KVSMultiClient:
                 timeout=timeout,
                 cookies=self.cookie_jar,
             )
-<<<<<<< HEAD
             for cookie in res.cookies:
                 self.cookie_jar.set_cookie(cookie)
-=======
-            self.cookie_jar = res.cookies
->>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951
             return res
         except requests.exceptions.Timeout:
             r = requests.Response()
@@ -73,12 +69,8 @@ class KVSMultiClient:
                 timeout=timeout,
                 cookies=self.cookie_jar,
             )
-<<<<<<< HEAD
             for cookie in res.cookies:
                 self.cookie_jar.set_cookie(cookie)
-=======
-            self.cookie_jar = res.cookies
->>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951
             return res
         except requests.exceptions.Timeout:
             r = requests.Response()
