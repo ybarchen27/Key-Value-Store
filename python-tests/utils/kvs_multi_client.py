@@ -38,8 +38,8 @@ class KVSMultiClient:
     def get(
         self, id: int, key: str, timeout: float = DEFAULT_TIMEOUT
     ) -> requests.Response:
-        if not key:
-            raise ValueError("key cannot be empty")
+        # if not key:
+        #     raise ValueError("key cannot be empty")
         try:
             res = requests.get(
                 f"{self.urls[id]}/data/{key}",
@@ -57,8 +57,8 @@ class KVSMultiClient:
     def put(
         self, id: int, key: str, value: str, timeout: float = DEFAULT_TIMEOUT
     ) -> requests.Response:
-        if not key:
-            raise ValueError("key cannot be empty")
+        # if not key:
+        #     raise ValueError("key cannot be empty")
 
         self.keys_edited.add(key)
         try:

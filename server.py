@@ -380,9 +380,9 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(stored_entry["value"])
     
     def do_PUT(self):
+        global my_counter
         if self.path == "/view": #if messge is empty
             global peers
-            global my_counter
             global view_received 
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
