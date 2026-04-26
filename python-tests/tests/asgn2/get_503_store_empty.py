@@ -11,7 +11,6 @@ def get_503_store_empty(conductor: ClusterConductor, dir, log: Logger):
  
         
         conductor.partition([0], "p0")
-        conductor.partition([1], "p1")
  
         conductor.describe_cluster()
  
