@@ -76,6 +76,8 @@ tests = [
     TestCase("asgn2: get ping", get_ping),
 ]
 
+def safe_path_name(name):
+    return name.replace(":", "-").replace("/", "-").replace("\\", "-")
 
 class TestRunner:
     def __init__(
@@ -120,17 +122,19 @@ class TestRunner:
         self.conductor.cleanup_hanging(group_only=True)
 
 
-timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H:%M:%S")
+timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H-%M-%S")
 DEBUG_OUTPUT_DIR = os.path.join(os.getcwd(), timestamp)
 os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
 log(f"Debug output will be saved in: {DEBUG_OUTPUT_DIR}")
 
 
 def create_test_dir(base_dir: str, test_set: str, test_name: str) -> str:
-    test_set_dir = os.path.join(base_dir, test_set)
+    test_set_dir = os.path.join(base_dir, safe_path_name(test_set))
     os.makedirs(test_set_dir, exist_ok=True)
-    test_dir = os.path.join(test_set_dir, test_name)
+
+    test_dir = os.path.join(test_set_dir, safe_path_name(test_name))
     os.makedirs(test_dir, exist_ok=True)
+
     return test_dir
 
 
@@ -214,9 +218,9 @@ def main():
             run_tests.append(test)
             logger("\n")
             if score:
-                logger(f"✓ PASSED {test.name}")
+                logger(f" PASSED {test.name}")
             else:
-                logger(f"✗ FAILED {test.name}: {reason}")
+                logger(f" FAILED {test.name}: {reason}")
             return score
 
     print("Running tests sequentially")
@@ -231,7 +235,7 @@ def main():
         logger = Logger(files=(log_file, sys.stderr))
         logger("\n== TEST SUMMARY ==\n")
         for test in run_tests:
-            logger(f"  - {test.name}: {'✓' if test.score else '✗'}\n")
+            logger(f"  - {test.name}: {'passed' if test.score else 'failed'}\n")
 
     runner.cleanup_environment()
 
