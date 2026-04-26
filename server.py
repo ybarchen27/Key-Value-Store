@@ -5,7 +5,16 @@ import os
 import base64
 import re
 import threading
- 
+import requests 
+import time
+import sys 
+from socketserver import ThreadingMixIn
+import socket
+
+class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
+
+
 NODE_ID = int(os.environ.get("NODE_IDENTIFIER", 0))
 N = int(os.environ.get("N", 5))
 COOKIE_NAME = "causal-context"
@@ -21,6 +30,32 @@ peers = []
  
 # This node's current logical counter
 my_counter = 0
+
+# ---------------------------------------------------------------------------
+# Container name helpers
+# ---------------------------------------------------------------------------
+ 
+def get_container_prefix():
+    """
+    """
+    try:
+        with open("/etc/hosts") as f:
+            for line in f:
+                parts = line.strip().split()
+                if len(parts) >= 2 and parts[0] not in ("127.0.0.1", "::1", ""):
+                    for name in parts[1:]:
+                        if "node" in name and "_" in name:
+                            idx = name.find("_node_")
+                            if idx != -1:
+                                return name[:idx]
+    except Exception:
+        pass
+    return "kvs_hw3_0"
+ 
+CONTAINER_PREFIX = get_container_prefix()
+print(f"Container prefix: {CONTAINER_PREFIX}", file=sys.stderr, flush=True)
+
+
 
 # ---------------------------------------------------------------------------
 # Vector clock helpers
@@ -70,23 +105,34 @@ def should_503(client_context, key, stored_entry):
     Called during GET to check if our stored value is causally
     behind what the client has already seen.
     """
-    seen_entry = client_context.get(key)
-    if seen_entry is None:
+    if not client_context:
         return False
 
-    seen_vc = normalize_vc(seen_entry.get("vc", {}))
+    # Add comments
+    client_max_vc = {}
+    for entry in client_context.values():
+        client_max_vc = vc_merge(client_max_vc, normalize_vc(entry.get("vc", {})))
 
     # If the client has already observed some version of this key, replying
     # with "no value yet" would move the client backward in causal history.
+
     if stored_entry is None:
-        return True
+        if key in client_context:
+            return True
+        for node_id, count in client_max_vc.items():
+            if int(node_id) != NODE_ID and count > 0:
+                return True
+        return False
 
+    # Add comments
     stored_vc = normalize_vc(stored_entry.get("vc", {}))
-    relation = vc_compare(stored_vc, seen_vc)
+    if key in client_context:
+        seen_vc = normalize_vc(client_context[key].get("vc", {}))
+        if vc_compare(stored_vc, seen_vc) == "before":
+            return True
 
-    # Returning an older version would violate causal consistency. Equal,
-    # newer, or concurrent values are all allowed by the assignment spec.
-    return relation == "before"
+    # remove the client_max_vc check here — it causes false 503s after sync
+    return False
 # Since we used JSON to encode cookie, and JSON made the key to be string type, which will cause mismatch comparsion when decoding
 def normalize_vc(vc):
     """
@@ -208,6 +254,83 @@ def choose_winner(current, incoming):
         return incoming
     return current
 
+# ---------------------------------------------------------------------------
+# Sync loop
+# ---------------------------------------------------------------------------
+unreachable_peers = set()
+view_received = False
+sync_event = threading.Event()
+ 
+def sync_to_peer(peer, payload, keys_to_sync):
+    try:
+        print(f"SYNC ATTEMPT -> {peer['address']}", file=sys.stderr, flush=True)
+        r = requests.put(
+            f"http://{peer['address']}/internal/sync",
+            json=payload,
+            timeout=(0.2, N)
+        )
+        if r.status_code == 200:
+            with store_lock:
+                dirty_keys.difference_update(keys_to_sync)
+            print(f"SYNC OK -> {peer['address']}", file=sys.stderr, flush=True)
+            return True
+    except Exception as e:
+        print(f"SYNC FAILED -> {peer['address']}: {e}", file=sys.stderr, flush=True)
+    return False
+ 
+def sync_loop():
+    global unreachable_peers
+    while True:
+        sync_event.wait(timeout=N)
+        sync_event.clear()
+        if not view_received:
+            continue
+        with store_lock:
+            if unreachable_peers:
+                keys_to_sync = list(store.keys())
+            else:
+                keys_to_sync = list(dirty_keys)
+            if not keys_to_sync:
+                continue
+            current_peers = list(peers)
+            payload = {k: {
+                "value": store[k]["value"].decode("ascii"),
+                "vc": {str(nid): cnt for nid, cnt in store[k]["vc"].items()},
+                "node": store[k]["node"]
+            } for k in keys_to_sync if k in store}
+ 
+        new_unreachable = set()
+        threads = []
+        results = {}
+ 
+        for peer in current_peers:
+            if peer["id"] == NODE_ID:
+                continue
+            t = threading.Thread(
+                target=lambda p=peer: results.__setitem__(
+                    p["id"], sync_to_peer(p, payload, keys_to_sync)
+                ),
+                daemon=True
+            )
+            t.start()
+            threads.append((peer["id"], t))
+ 
+        for peer_id, t in threads:
+            t.join(timeout=0.3)  # hard 0.3s wall-clock timeout per peer
+            if t.is_alive():
+                print(f"SYNC TIMEOUT peer {peer_id}", file=sys.stderr, flush=True)
+                new_unreachable.add(peer_id)
+            elif not results.get(peer_id, False):
+                new_unreachable.add(peer_id)
+ 
+        unreachable_peers = new_unreachable
+        if unreachable_peers:
+            sync_event.set()
+ 
+# ---------------------------------------------------------------------------
+# HTTP Handler
+# ---------------------------------------------------------------------------
+
 class Handler(BaseHTTPRequestHandler):
 
     # GET /ping - amisha
@@ -260,6 +383,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/view": #if messge is empty
             global peers
             global my_counter
+            global view_received 
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
 
@@ -267,12 +391,17 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(raw.decode("utf-8")) if raw else {}
                 new_peers = []
                 for node in body.get("defaultShard", []):
+                    node_id = int(node["id"])
+                    port = node["address"].split(":")[1]
                     new_peers.append({
-                        "address": node["address"],
-                        "id": int(node["id"]),
+                        "address": f"{CONTAINER_PREFIX}_node_{node_id}:{port}",
+                        "id": node_id,
                     })
                 with store_lock:
                     peers = new_peers
+                view_received = True 
+                import sys
+                print(f"VIEW UPDATE: peers now = {peers}", file=sys.stderr, flush=True)  # ← here
             except Exception:
                 with store_lock:
                     peers = []
@@ -322,6 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                 store[key] = winner
                 # mark the key that later use for eventual consistency replication
                 dirty_keys.add(key)
+                sync_event.set()
                 # update the client's context for the key
                 client_context[key] = {
                     "vc": dict(winner["vc"]),
@@ -332,10 +462,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", make_cookie(client_context))
             self.end_headers()
             return
+        elif self.path == "/internal/sync":
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = json.loads(self.rfile.read(length))
+            with store_lock:
+                for key, entry in payload.items():
+                    incoming = {
+                        "value": entry["value"].encode("ascii"),
+                        "vc": normalize_vc(entry["vc"]),
+                        "node": int(entry["node"]),
+                    }
+                    store[key] = choose_winner(store.get(key), incoming)
+            self.send_response(200)
+            self.end_headers()
+            return
 
         self.send_response(404)
         self.end_headers()
 
 if __name__ == "__main__":
-    server = HTTPServer(("0.0.0.0", 8081), Handler)
+    threading.Thread(target=sync_loop, daemon=True).start()
+    server = ThreadedHTTPServer(("0.0.0.0", 8081), Handler)
     server.serve_forever()
+ 
