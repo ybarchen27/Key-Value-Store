@@ -25,23 +25,22 @@ my_counter = 0
 # ---------------------------------------------------------------------------
 # Vector clock helpers
 # ---------------------------------------------------------------------------
- 
+    
 def vc_compare(vc1, vc2):
     """
     Yuval Bar-Chen
     Compare two vector clocks a and b.
     Returns 'before', 'after', 'equal', or 'concurrent'.
     """
-    if vc1 == vc2:
-        return 'equal'
-    
-    keys = set(vc1) | set(vc2)  # a union of all keys from vector clock 1 and 2 for iteration
+    keys = set(vc1) | set(vc2)
 
     #checks if the the values of  vector clock 1 are smaller or bigger than vector clock 2
-    vc1_leq_vc2 = all(vc1.get(k, 0) <= vc2.get(k, 0) for k in keys) 
+    vc1_leq_vc2 = all(vc1.get(k, 0) <= vc2.get(k, 0) for k in keys)
     vc2_leq_vc1 = all(vc2.get(k, 0) <= vc1.get(k, 0) for k in keys)
 
-    if vc1_leq_vc2:
+    if vc1_leq_vc2 and vc2_leq_vc1:
+        return 'equal'
+    elif vc1_leq_vc2:
         return 'before'
     elif vc2_leq_vc1:
         return 'after'
