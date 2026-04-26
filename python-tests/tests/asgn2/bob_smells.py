@@ -6,7 +6,11 @@ from ...utils.util import Logger
 
 
 def causal_bob_smells(conductor: ClusterConductor, dir, log: Logger):
+<<<<<<< HEAD
     with KVSTestFixture(conductor, dir, log, node_count=2) as fx:
+=======
+    with KVSTestFixture(conductor, dir, log, node_count=2, sync_time=1) as fx:
+>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951
         fx.broadcast_view(conductor.get_view())
         alice = KVSMultiClient(conductor)
         bob = KVSMultiClient(conductor)
@@ -46,5 +50,16 @@ def causal_bob_smells(conductor: ClusterConductor, dir, log: Logger):
             f"expected 408 (timeout) for get due to partition, got {r.status_code}"
         )
 
+<<<<<<< HEAD
+=======
+        conductor.partition([0, 1], conductor.base_net_name)
+
+        fx.sleep_for_sync()
+
+        r = carol.get(1, "alice")
+        assert r.status_code == 200
+        assert r.text == "bob smells"
+
+>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951
         # return score/reason
         return True, "ok"

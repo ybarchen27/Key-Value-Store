@@ -3,6 +3,7 @@
 """
 HW1: TEST SCRIPT
 
+<<<<<<<< HEAD:python-tests/__main__.py
 Put this in the same directory as your Dockerfile.
 Then, run it with `python3 test.py`.
 
@@ -10,6 +11,10 @@ This will build your image, create a container, then run tests to make sure it c
 If any test fails, it will explain what went wrong.
 
 You may add your own tests by adding to the `tests` variable.
+========
+This will build your image, create a container, then run tests.
+If any test fails, it will explain what went wrong.
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 """
 
 import argparse
@@ -18,6 +23,7 @@ import re
 import sys
 from datetime import datetime
 
+<<<<<<<< HEAD:python-tests/__main__.py
 #asgn1
 from .tests.asgn1.hello import hello_cluster
 from .tests.asgn1.put_and_get import put_and_get
@@ -42,18 +48,29 @@ from .tests.asgn2.get_503_store_empty import get_503_store_empty
 from .tests.asgn2.get_ping import get_ping
 
 #utils
+========
+from .tests.hello import hello_cluster
+from .tests.put_and_get import put_and_get
+from .tests.update import update
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
 from .utils.util import Logger, global_logger, log
 
 # test functions
 # TODO: for parallel test runs, use generated group id
+<<<<<<<< HEAD:python-tests/__main__.py
 CONTAINER_IMAGE_ID = "kvstore-hw3-test"
 TEST_GROUP_ID = "hw3"
+========
+CONTAINER_IMAGE_ID = "kvstore-asgn1-test"
+TEST_GROUP_ID = "asgn1"
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 
 
 # run test set
 tests = [
+<<<<<<<< HEAD:python-tests/__main__.py
     #TestCase("asgn1: hello cluster", hello_cluster),
     #TestCase("asgn1: put and get", put_and_get),
     #TestCase("asgn1: updates", update),
@@ -78,6 +95,13 @@ tests = [
 
 def safe_path_name(name):
     return name.replace(":", "-").replace("/", "-").replace("\\", "-")
+========
+    TestCase("hello cluster", hello_cluster),
+    TestCase("put and get", put_and_get),
+    TestCase("updates", update),
+]
+
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 
 class TestRunner:
     def __init__(
@@ -122,19 +146,33 @@ class TestRunner:
         self.conductor.cleanup_hanging(group_only=True)
 
 
+<<<<<<<< HEAD:python-tests/__main__.py
 timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H-%M-%S")
+========
+if sys.platform.startswith("win"):
+    timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H-%M-%S")
+else:
+    timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H:%M:%S")
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 DEBUG_OUTPUT_DIR = os.path.join(os.getcwd(), timestamp)
 os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
 log(f"Debug output will be saved in: {DEBUG_OUTPUT_DIR}")
 
 
 def create_test_dir(base_dir: str, test_set: str, test_name: str) -> str:
+<<<<<<<< HEAD:python-tests/__main__.py
     test_set_dir = os.path.join(base_dir, safe_path_name(test_set))
     os.makedirs(test_set_dir, exist_ok=True)
 
     test_dir = os.path.join(test_set_dir, safe_path_name(test_name))
     os.makedirs(test_dir, exist_ok=True)
 
+========
+    test_set_dir = os.path.join(base_dir, test_set)
+    os.makedirs(test_set_dir, exist_ok=True)
+    test_dir = os.path.join(test_set_dir, test_name)
+    os.makedirs(test_dir, exist_ok=True)
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
     return test_dir
 
 
@@ -201,7 +239,11 @@ def main():
         test_dir = create_test_dir(DEBUG_OUTPUT_DIR, test_set_name, test.name)
         log_file_path = os.path.join(test_dir, f"{test.name}.log")
 
+<<<<<<<< HEAD:python-tests/__main__.py
         with open(log_file_path, "w") as log_file:
+========
+        with open(log_file_path, "w", encoding="utf-8") as log_file:
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
             log_file.write(f"Logs for test {test.name}\n")
 
             logger = Logger(files=(log_file, sys.stderr))
@@ -218,9 +260,21 @@ def main():
             run_tests.append(test)
             logger("\n")
             if score:
+<<<<<<<< HEAD:python-tests/__main__.py
                 logger(f" PASSED {test.name}")
             else:
                 logger(f" FAILED {test.name}: {reason}")
+========
+                if sys.platform.startswith("win"):
+                    logger(f"[PASSED] {test.name}")
+                else:
+                    logger(f"✓ PASSED {test.name}")
+            else:
+                if sys.platform.startswith("win"):
+                    logger(f"[FAILED] {test.name}: {reason}")
+                else:
+                    logger(f"✗ FAILED {test.name}: {reason}")
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
             return score
 
     print("Running tests sequentially")
@@ -231,11 +285,19 @@ def main():
                 break
 
     summary_log = os.path.join(DEBUG_OUTPUT_DIR, "summary.log")
+<<<<<<<< HEAD:python-tests/__main__.py
     with open(summary_log, "w") as log_file:
         logger = Logger(files=(log_file, sys.stderr))
         logger("\n== TEST SUMMARY ==\n")
         for test in run_tests:
             logger(f"  - {test.name}: {'passed' if test.score else 'failed'}\n")
+========
+    with open(summary_log, "w", encoding="utf-8") as log_file:
+        logger = Logger(files=(log_file, sys.stderr))
+        logger("\n== TEST SUMMARY ==\n")
+        for test in run_tests:
+            logger(f"  - {test.name}: {'✓' if test.score else '✗'}\n")
+>>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/__main__.py
 
     runner.cleanup_environment()
 
