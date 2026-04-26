@@ -11,7 +11,6 @@ def get_503_store_behind(conductor: ClusterConductor, dir, log: Logger):
  
         # partition the two servers so they cannot talk
         conductor.partition([0], "p0")
-        conductor.partition([1], "p1")
  
         conductor.describe_cluster()
  
