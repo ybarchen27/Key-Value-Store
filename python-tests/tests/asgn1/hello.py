@@ -1,13 +1,7 @@
-<<<<<<<< HEAD:python-tests/tests/asgn1/hello.py
+
 from ...utils.containers import ClusterConductor
 from ...utils.kvs_api import KVSClient
 from ...utils.util import Logger
-========
-from ..utils.containers import ClusterConductor
-from ..utils.kvs_api import KVSClient
-from ..utils.util import Logger
->>>>>>>> 25f8bf96799122e7307efb8bdcebc99276694951:provided_tests/tests/hello.py
-
 
 def hello_cluster(conductor: ClusterConductor, dir, log: Logger):
     # create a cluster
