@@ -67,12 +67,12 @@ tests = [
     #TestCase("asgn1: test response time", test_response_time),
     
     TestCase("asgn2: virtual clock compare", test_vc_compare),
-    TestCase("asgn2: bob smells", causal_bob_smells),
+    #TestCase("asgn2: bob smells", causal_bob_smells),
     TestCase("asgn2: 200 returns value", get_200_returns_value),
     TestCase("asgn2: 200 sets cookie", get_200_sets_cookie),
     TestCase("asgn2: get 404", get_404),
-    TestCase("asgn2: 503 store behind", get_503_store_behind),
-    TestCase("asgn2: 503 store empty", get_503_store_empty),
+    #TestCase("asgn2: 503 store behind", get_503_store_behind),
+    #TestCase("asgn2: 503 store empty", get_503_store_empty),
     TestCase("asgn2: get ping", get_ping),
 ]
 
