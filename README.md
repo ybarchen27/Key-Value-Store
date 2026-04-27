@@ -43,3 +43,6 @@
 2. implementation of GET /data/{key} updated to utilize 503 errors to check if convergence is violated and updated cookies. 
 
 ### Darlene
+1. should_503
+2. do_PUT /view endpoint
+3. testing for PUT /view endpoint
