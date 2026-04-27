@@ -1,6 +1,6 @@
 # Assignment 2:  A Causally Convergent and Eventually Consistent Key-Value Store
 
-Due at 11:40 AM on 2026-04-28.
+Due at 11:40 AM on 2026-04-30.
 
 ## Overview
 
