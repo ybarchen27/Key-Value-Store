@@ -40,6 +40,8 @@ from .tests.asgn2.get_404 import get_404
 from .tests.asgn2.get_503_store_behind import get_503_store_behind
 from .tests.asgn2.get_503_store_empty import get_503_store_empty
 from .tests.asgn2.get_ping import get_ping
+from .tests.asgn2.test_view import test_put_view_returns_200
+from .tests.asgn2.test_view import test_put_view_returns_empty_body
 from .tests.asgn2.put_data_key import test_put_data_allows_empty_key_because_regex_allows_zero_length
 from .tests.asgn2.put_data_key import test_put_data_rejects_invalid_key_characters
 from .tests.asgn2.put_data_key import test_put_data_rejects_non_ascii_body
@@ -81,6 +83,8 @@ tests = [
     TestCase("asgn2: 503 store behind", get_503_store_behind),
     TestCase("asgn2: 503 store empty", get_503_store_empty),
     TestCase("asgn2: get ping", get_ping),
+    TestCase("asgn2: put view returns 200", test_put_view_returns_200),
+    TestCase("asgn2: put view returns empty body", test_put_view_returns_empty_body),
     TestCase("asgn2: zero length key for put endpoint",test_put_data_allows_empty_key_because_regex_allows_zero_length),
     TestCase("asgn2: put data key invaid key", test_put_data_rejects_invalid_key_characters),
     TestCase("asgn2: put invalid body content", test_put_data_rejects_non_ascii_body),

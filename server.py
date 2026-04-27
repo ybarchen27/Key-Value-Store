@@ -100,7 +100,7 @@ def vc_merge(a, b):
  
 def should_503(client_context, key, stored_entry):
     """
-    Darlene
+    Darlene Harsana
     Returns True if we must return 503.
     Called during GET to check if our stored value is causally
     behind what the client has already seen.
