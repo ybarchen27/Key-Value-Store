@@ -16,11 +16,10 @@
 2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
 
 ## How you tested your code (cite your classmates here if you used their tests!)
-### Edge case
-  1. Send PUT a request with empty key and nonEmpty values and send a GET request with empty key and see if it returned the nonEmpty values.
-### Normal case
-  1.  Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
-  2. A client write to server a, then the client will receive a cookie sent from server a with casual history of a. The same client send that cookie when writing to the server b, the b vector clock should include the casual history from server a
+  1. `get_empty_key.py` - Send PUT a request with empty key and nonEmpty values and send a GET request with empty key and see if it returned the nonEmpty values.
+  ### 'put_data_key.py'
+  1.  `test_put_data_value_can_be_read_after_stored()` - Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
+  2. `test_put_data_updates_cookie_for_multiple_writes_same_client()` - A client write to server a, then the client will receive a cookie sent from server a with casual history of a. The same client send that cookie when writing to the server b, the b vector clock should include the casual history from server a
 
 ## Which group members did what
 
