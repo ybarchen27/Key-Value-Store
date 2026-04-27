@@ -47,6 +47,7 @@ from .tests.asgn2.put_data_key import test_put_data_stores_ascii_value_and_retur
 from .tests.asgn2.put_data_key import test_put_data_value_can_be_read_after_stored
 from .tests.asgn2.put_data_key import test_put_data_updates_cookie_for_multiple_writes_same_client
 from .tests.asgn2.put_data_key import test_put_data_rejects_key_longer_than_128_chars
+from .tests.asgn2.get_empty_key import test_put_then_get_empty_key_returns_value
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
@@ -87,6 +88,7 @@ tests = [
     TestCase("asgn2: Get can retrieve Put data",  test_put_data_value_can_be_read_after_stored),
     TestCase("asgn2: cookie update for PUT", test_put_data_updates_cookie_for_multiple_writes_same_client),
     TestCase("asgn2: key max length tests for put", test_put_data_rejects_key_longer_than_128_chars),
+    TestCase("asgn2: get empty key", test_put_then_get_empty_key_returns_value),
 ]
 
 def safe_path_name(name):

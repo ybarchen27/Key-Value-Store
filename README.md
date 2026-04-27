@@ -16,6 +16,11 @@
 2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
 
 ## How you tested your code (cite your classmates here if you used their tests!)
+### Edge case
+  1. Send PUT a request with empty key and nonEmpty values and send a GET request with empty key and see if it returned the nonEmpty values.
+### Normal case
+  1.  Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
+  2. A client write to server a, then the client will receive a cookie sent from server a with casual history of a. The same client send that cookie when writing to the server b, the b vector clock should include the casual history from server a
 
 ## Which group members did what
 
@@ -26,6 +31,7 @@
 3. normalize_vc() function that ensure the vector clock key and values are always int, because we used JSON to encode the cookie and JSON will made the key to be string type, which will caused the type mismatch for the int key as we initially stored in the store
 4. entry_total_order_compare() function used to determine which version of the key win during the eventual consistency merge
 5. The implementation of PUT /data/{key} endpoint
+6. Testing for put/data/{key}, and some edge cases for the get endpoint
 
 ### Amisha
 
