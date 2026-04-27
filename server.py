@@ -380,10 +380,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(stored_entry["value"])
     
     def do_PUT(self):
-        global my_counter
-        if self.path == "/view": #if messge is empty
+        if self.path == "/view":
             global peers
-            global view_received 
+            global my_counter
+            global view_received
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
 
@@ -393,19 +393,24 @@ class Handler(BaseHTTPRequestHandler):
                 for node in body.get("defaultShard", []):
                     node_id = int(node["id"])
                     port = node["address"].split(":")[1]
+                    hostname = f"{CONTAINER_PREFIX}_node_{node_id}:{port}"
                     new_peers.append({
-                        "address": f"{CONTAINER_PREFIX}_node_{node_id}:{port}",
+                        "address": hostname,
                         "id": node_id,
                     })
                 with store_lock:
+                    old_peer_ids = {p["id"] for p in peers}
+                    new_peer_ids = {p["id"] for p in new_peers}
                     peers = new_peers
-                view_received = True 
-                import sys
-                print(f"VIEW UPDATE: peers now = {peers}", file=sys.stderr, flush=True)  # ← here
+                if new_peer_ids - old_peer_ids:
+                    dirty_keys.update(store.keys())
+                    sync_event.set()
+                view_received = True
+                print(f"VIEW UPDATE: peers now = {peers}", file=sys.stderr, flush=True)
             except Exception:
                 with store_lock:
                     peers = []
-            self.send_response(200) # just send a response
+            self.send_response(200)
             self.end_headers()
             return
         elif self.path.startswith("/data/"): #if messege contains data

@@ -20,9 +20,7 @@ def decode_causal_cookie(set_cookie_header):
     return json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
 
 # ensure the put path return valid key, ascii body, cookie and 200 status code
-def test_put_data_stores_ascii_value_and_returns_cookie(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_stores_ascii_value_and_returns_cookie(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -48,9 +46,7 @@ def test_put_data_stores_ascii_value_and_returns_cookie(
     return True, "ok"
 
 # it verified that once PUT returns, future GETs can return the stored value.
-def test_put_data_value_can_be_read_after_stored(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_value_can_be_read_after_stored(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -75,9 +71,7 @@ def test_put_data_value_can_be_read_after_stored(
     return True, "ok"
 
 # check if the get will rejects the invalid key
-def test_put_data_rejects_invalid_key_characters(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_rejects_invalid_key_characters(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -97,9 +91,7 @@ def test_put_data_rejects_invalid_key_characters(
     return True, "ok"
 
 # it checks whether the put endpoint will reject non_ascii body
-def test_put_data_rejects_non_ascii_body(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_rejects_non_ascii_body(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -121,9 +113,7 @@ def test_put_data_rejects_non_ascii_body(
     return True, "ok"
 
 # because regex allow 0 length,make sure the put return 200 with empty key 
-def test_put_data_allows_empty_key_because_regex_allows_zero_length(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_allows_empty_key_because_regex_allows_zero_length(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -143,9 +133,7 @@ def test_put_data_allows_empty_key_because_regex_allows_zero_length(
     return True, "ok"
 
 # check if the endpoint return 400 error for key length exceed 128
-def test_put_data_rejects_key_longer_than_128_chars(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_rejects_key_longer_than_128_chars(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 
@@ -164,9 +152,7 @@ def test_put_data_rejects_key_longer_than_128_chars(
 
 # after client write to server a, the client will receive a cookie sent from server a with casual history of a.
 # the client send that cookie when writing to the server b, the b vector clock should include the casual history from a
-def test_put_data_updates_cookie_for_multiple_writes_same_client(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_data_updates_cookie_for_multiple_writes_same_client(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
         fx.broadcast_view(conductor.get_view())
 

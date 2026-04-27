@@ -53,6 +53,14 @@ from .tests.asgn2.put_data_key import test_put_data_value_can_be_read_after_stor
 from .tests.asgn2.put_data_key import test_put_data_updates_cookie_for_multiple_writes_same_client
 from .tests.asgn2.put_data_key import test_put_data_rejects_key_longer_than_128_chars
 from .tests.asgn2.get_empty_key import test_put_then_get_empty_key_returns_value
+from .tests.asgn2.eventual_consistency_basic import eventual_consistency_basic
+from .tests.asgn2.node_crash_tolerance import node_crash_tolerance
+from .tests.asgn2.new_node_joins import new_node_joins
+from .tests.asgn2.concurrent_writes_converge import concurrent_writes_converge
+from .tests.asgn2.get_503_then_200_after_sync import get_503_then_200_after_sync
+from .tests.asgn2.causal_chain_three_clients import causal_chain_three_clients
+
+
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
@@ -66,17 +74,17 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    #TestCase("asgn1: hello cluster", hello_cluster),
-    #TestCase("asgn1: put and get", put_and_get),
-    #TestCase("asgn1: updates", update),
-    #TestCase("asgn1: not here", not_here),
-    #TestCase("asgn1: ping empty body", ping_empty_body),
-    #TestCase("asgn1: put empty", put_empty),
-    #TestCase("asgn1: key with dash", key_with_dash),
-    #TestCase("asgn1: test view", test_view),
-    #TestCase("asgn1: test update and get", test_update_and_get),
-    #TestCase("asgn1: test max length key", test_max_length_key),
-    #TestCase("asgn1: test response time", test_response_time),
+    TestCase("asgn1: hello cluster", hello_cluster),
+    TestCase("asgn1: put and get", put_and_get),
+    TestCase("asgn1: updates", update),
+    TestCase("asgn1: not here", not_here),
+    TestCase("asgn1: ping empty body", ping_empty_body),
+    TestCase("asgn1: put empty", put_empty),
+    TestCase("asgn1: key with dash", key_with_dash),
+    TestCase("asgn1: test view", test_view),
+    TestCase("asgn1: test update and get", test_update_and_get),
+    TestCase("asgn1: test max length key", test_max_length_key),
+    TestCase("asgn1: test response time", test_response_time),
     
     TestCase("asgn2: bob smells", causal_bob_smells),
     TestCase("asgn2: virtual clock compare", test_vc_compare),
@@ -91,14 +99,20 @@ tests = [
     TestCase("asgn2: put view accepts empty defaultShard", test_put_view_accepts_empty_default_shard),
     TestCase("asgn2: put view accepts multiple nodes", test_put_view_accepts_multiple_nodes),
     TestCase("asgn2: put view accepts replacing previous view", test_put_view_accepts_replacing_previous_view),
-    TestCase("asgn2: zero length key for put endpoint",test_put_data_allows_empty_key_because_regex_allows_zero_length),
-    TestCase("asgn2: put data key invaid key", test_put_data_rejects_invalid_key_characters),
+    TestCase("asgn2: zero length key for put endpoint", test_put_data_allows_empty_key_because_regex_allows_zero_length),
+    TestCase("asgn2: put data key invalid key", test_put_data_rejects_invalid_key_characters),
     TestCase("asgn2: put invalid body content", test_put_data_rejects_non_ascii_body),
     TestCase("asgn2: valid put path", test_put_data_stores_ascii_value_and_returns_cookie),
-    TestCase("asgn2: Get can retrieve Put data",  test_put_data_value_can_be_read_after_stored),
-    TestCase("asgn2: cookie update for PUT", test_put_data_updates_cookie_for_multiple_writes_same_client),
+    TestCase("asgn2: get can retrieve put data", test_put_data_value_can_be_read_after_stored),
+    TestCase("asgn2: cookie update for put", test_put_data_updates_cookie_for_multiple_writes_same_client),
     TestCase("asgn2: key max length tests for put", test_put_data_rejects_key_longer_than_128_chars),
     TestCase("asgn2: get empty key", test_put_then_get_empty_key_returns_value),
+    TestCase("asgn2: eventual consistency basic", eventual_consistency_basic),
+    TestCase("asgn2: node crash tolerance", node_crash_tolerance),
+    TestCase("asgn2: new node joins", new_node_joins),
+    TestCase("asgn2: concurrent writes converge", concurrent_writes_converge),
+    TestCase("asgn2: 503 then 200 after sync", get_503_then_200_after_sync),
+    TestCase("asgn2: causal chain three clients", causal_chain_three_clients),
 ]
 
 def safe_path_name(name):
