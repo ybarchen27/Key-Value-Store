@@ -95,7 +95,7 @@
 
 1. vc_merge() function that merges two vector clocks by doing a per element max of each node's counter, used during PUT requests to combine the client's causal history into the new write's vector clock
 2. GET /ping endpoint that returns a 200 status code to confirm the server is alive and reachable
-3. Implemented tesing thoroughly for all cases for the GET /ping endpoint
+3. Implemented testing thoroughly for all cases for the GET /ping endpoint
 
 ### Yuval
 
