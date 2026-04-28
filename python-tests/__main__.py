@@ -34,11 +34,12 @@ from .tests.asgn1.test_reponse_time import test_response_time
 #asgn2
 from .tests.asgn2.test_vc_compare import test_vc_compare
 from .tests.asgn2.bob_smells import causal_bob_smells
-from .tests.asgn2.get_200_return_value import get_200_returns_value
-from .tests.asgn2.get_200_sets_cookie import get_200_sets_cookie
-from .tests.asgn2.get_404 import get_404
-from .tests.asgn2.get_503_store_behind import get_503_store_behind
-from .tests.asgn2.get_503_store_empty import get_503_store_empty
+from .tests.asgn2.get_status_code import get_200_returns_value
+from .tests.asgn2.get_status_code import get_200_sets_cookie
+from .tests.asgn2.get_status_code import get_404
+from .tests.asgn2.get_status_code import get_503_store_behind
+from .tests.asgn2.get_status_code import get_503_store_empty
+from .tests.asgn2.get_status_code import get_503_then_200_after_sync
 from .tests.asgn2.get_ping import get_ping
 from .tests.asgn2.test_view import test_put_view_returns_200
 from .tests.asgn2.test_view import test_put_view_returns_empty_body
@@ -57,7 +58,6 @@ from .tests.asgn2.eventual_consistency_basic import eventual_consistency_basic
 from .tests.asgn2.node_crash_tolerance import node_crash_tolerance
 from .tests.asgn2.new_node_joins import new_node_joins
 from .tests.asgn2.concurrent_writes_converge import concurrent_writes_converge
-from .tests.asgn2.get_503_then_200_after_sync import get_503_then_200_after_sync
 from .tests.asgn2.causal_chain_three_clients import causal_chain_three_clients
 
 
@@ -85,7 +85,7 @@ tests = [
     TestCase("asgn1: test update and get", test_update_and_get),
     TestCase("asgn1: test max length key", test_max_length_key),
     TestCase("asgn1: test response time", test_response_time),
-    
+
     TestCase("asgn2: bob smells", causal_bob_smells),
     TestCase("asgn2: virtual clock compare", test_vc_compare),
     TestCase("asgn2: 200 returns value", get_200_returns_value),

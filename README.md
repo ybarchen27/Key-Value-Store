@@ -29,9 +29,33 @@
 2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
 
 ## How you tested your code (cite your classmates here if you used their tests!)
-  1. `get_empty_key.py` - Send PUT a request with empty key and nonEmpty values and send a GET request with empty key and see if it returned the nonEmpty values.
+  ### 'test_vc_compare.py'
+  1. `test_vc_compare()` - Tests vc_compare() by running it through 8 cases and aserting if it returns the correct response (before, after, equal, concurrent) depdniong on the keys later tests have missing keys which expect vc_compare to regard as 0
+  ### 'test_view.py'
+  1. `test_put_view_returns_200()` sends a PUT /view and asserts the response is 200
+  2. `test_put_view_returns_empty_body()` sends a PUT /view and asserts the response body is empty
+  3. `test_put_view_accepts_empty_default_shard()` sends a PUT /view with an empty node and asserts the response is 200
+  4. `test_put_view_accepts_multiple_nodes()` sends a PUT /view with 3 nodes and asserts the response is 200
+  5. `test_put_view_accepts_replacing_previous_view()` sends two PUT /view and asserts the response is 200 in order to confirm a PUT /view can be replaced with another
+  ### 'causal_chain_three_clients.py'
+  1. `causal_chain_three_clients()` similar test to bob_smells.py alices write x to node 0 bob reads and writes y to node 1 than carol than gets y from node 1 asking for x in the pracosses since the two node are partintion she gets a 503 error and a 200 status code when the nodes are synced
+  ### 'concurrent_writes_converge.py'
+  1. `concurrent_writes_converge()` asserts the tiebreaking logic produces consistents results by partitioning boths node, writing the key to each node concurrently, syncing them then return the values.
+  ### 'eventual_consistency_basic.py'
+  1. tests eventual consistency by asserting sync works between nodes (a key is written to node 0 and after N seconds the key should be in node 1)
+  ### 'get_status_code"
+  1. `get_200_returns_value()` inserts a value with a PUT and then returns it with a GET asserting it return with a 200 status code 
+  2. `get_200_sets_cookie()`inserts a value with a PUT and then returns it with a GET asserting the response includes a Set-Cookie header
+  3. `get_404()` obtains a key which was never written with a GET and asserts the reponse is an empty body with a 404 error code
+  4. `get_503_store_behind()` Asserts returning older values violates causlity 'version 1' of a key is written to node 0 1, client learns of 'version 1' from node 0 node 0 is then partioned key is updated only in node 0 via 'version 2' clients learns of 'version 2' from node 0 then reads older 'version 1' key from node 1 which gets him a 503 error code since 'version 1' is outade compared to 'version 2'
+  5. `get_503_store_empty()` Tests for 503 error node 0 is partitioned key is written to node, cleints learns of the key and then ask node 1 for the same key which give a 503 error code since the key exsits node 1 just doesn't have accses to it
+  6. `get_503_then_200_after_sync()` Test casulity after sync node 1 and 0 are partioned a key is written to node 0 and the client learns of it than asking node 1 for the same key (503 error) then the partition is healed via sync the client asks again for the same key from node 1 and gets the correct value with a 200 status code
+  ### 'get_ping.py'
+  1. `get_ping` sends a GET /ping and then asserts the response is an empty body with a 200 status code.
+  ### 'get_empty_key.py' 
+  1. `test_put_then_get_empty_key_returns_value()` - Send PUT a request with empty key and nonEmpty values and send a GET request with empty key and see if it returned the nonEmpty values.
   ### 'put_data_key.py'
-  1.  `test_put_data_value_can_be_read_after_stored()` - Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
+  1. `test_put_data_value_can_be_read_after_stored()` - Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
   2. `test_put_data_updates_cookie_for_multiple_writes_same_client()` - A client write to server a, then the client will receive a cookie sent from server a with causal history of a. The same client send that cookie when writing to the server b, the b vector clock should include the causal history from server a
 
 ## Which group members did what

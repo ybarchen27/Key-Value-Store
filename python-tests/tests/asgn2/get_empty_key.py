@@ -5,9 +5,7 @@ from ...utils.util import Logger
 import requests
 
 
-def test_put_then_get_empty_key_returns_value(
-    conductor: ClusterConductor, dir, log: Logger
-):
+def test_put_then_get_empty_key_returns_value(conductor: ClusterConductor, dir, log: Logger):
     """
     PUT /data/ (empty key), then GET /data/ should return the stored value.
     """
