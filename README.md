@@ -69,7 +69,12 @@
 
 ### 'get_ping.py'
 
-1. `get_ping` sends a GET /ping and then asserts the response is an empty body with a 200 status code.
+1. `get_ping()` - Broadcasts a view to a single node, sends a GET /ping, and asserts the response is a 200 status code with an empty body
+2. `get_ping_before_view()` - Sends a GET /ping to a node that has not yet received a view broadcast, asserting it still returns 200 with an empty body. Ping acts like the readiness signal, so it has to work before the view is set, otherwise clients could never confirm a node is ready to receive the view
+3. `get_ping_all_nodes()` - Spins up a 4-node cluster, broadcasts the view, and asserts every replica independently returns 200 with an empty body to GET /ping
+4. `get_ping_within_n_seconds()` - Sends a GET /ping and times the response, asserting it returns 200 with an empty body within N seconds
+5. `get_ping_concurrent()` - Produces 25 threads that simultaneously do GET /ping on a single node, asserting all 25 responses are 200 with empty bodies
+6. `get_ping_after_view_change()` - Broadcast the view, then ping every replica, and assert each returns 200 with an empty body, asserting all nodes are ready after a view change
 
 ### 'get_empty_key.py'
 
