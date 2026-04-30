@@ -106,6 +106,7 @@
 
 1. vc_compare() function that compares two vector clocks vc1 and vc2 and compares each key in the vector if vc1 is less then vc2 return 'before' if vc2 is less then vc1 return 'after' if vc1 and vc2 are the same return 'equal' else return 'concurrent'
 2. implementation of GET /data/{key} updated to utilize 503 errors to check if convergence is violated and updated cookies.
+3. Implementation of tests of GET and the vc_compare()
 
 ### Darlene
 
