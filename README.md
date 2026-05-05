@@ -9,12 +9,14 @@
 2. we have a dirty_keys set that contained all the keys been modified and probably need to sync in the store.
 3. We have a unreachable_peers set that contained all the servers are failed to sync during the synchronization
 
+
 ### The syncing process
 
 1. During each write, we used dirty_keys set to stored the keys been modified
 2. we have a synchronization loop will be happen in N seconds, which is an environment variable we set to control the timing for synchronization, and the loop will make updates to all replicas
 3. if unreachable_peers is empty, meaning there is no failed sync server, then it will only sync those modified keys that stored in the dirty_keys, which is more efficient, no need to sync all the keys in the store every times during the synchronization.
 4. If unreachable_peers is not empty, meaning there are failed sync servers exist, then it will sync all the keys that are in the store to ensure every replicas are updated.
+Update: The N is like the maximum amount of times(sec) that the sync events was going to wait for a new write, and if there are no new write happen, the system will just sync every N seconds. If there is a new write, the system trigger the synchronization Loop in the step 2 and propagate the new writes across the nodes.
 
 ## How you did causal convergence (which tiebreaking strategy, what you put in your cookie, etc)
 
@@ -23,6 +25,17 @@
 3. we created `entry_total_order_compare(a,b)` to compare the new entry with the exisiting entry in our store, and using the helper function `vc_compare(vc1, vc2)` to figure out which newer version of entry that we should use. If two writes are concurrent, we break tie using the node id, which the id with larger values considered later happened.
 4. we created the `choose_winner(current,incoming)` that using the helper function that we created `entry_total_order_compare(a,b)` to make all the replicas choose the same winning version during writes and eventual consistent syncing. If the incoming version if later in the ordering, then it will get replace with the current version. Otherwise, current version remains the same.
 5. In the cookie, we stored the key's vector clock and the node_id of the server. when the client makes another write, the server merge all the vector clocks from the cookie into the new write's vector clock. so the cookie will contained a complete causual history of what the client has already seen.
+
+### explain how causal history is checked on GETs(update)
+1. When the client send the get requst, the server will parse the cookie to check the causal history stored inside the values
+2. We return 503 if client has seen a value that causally depend on another value but the replica does not have it yet, like carol saw the message bob sent "FUA", but carol has no idea who's Alice.
+3. we return 200 with the values associated with the key, indicate proper Gets request
+4. we return 404 if the key truly not exist in the key/value store and doesn't violate the causal relationship
+
+### explain why including the causal history in client's cookie in PUTs upholds causal convergence(update)
+1. When a client perform a PUT request, the server will merge all the vector clocks from the request's cookie into the new write's vector clock to ensure the new write was causally depend on the previous writes.
+2. Without the merging of the new and old vector clock, a new write in the replica might not see any previous dependent write that will break the causal consistency. 
+3. To maintain a correct causal relationnship record in the cookie that allow the later Gets request to enforce the correct ordering and detect the violation of causal consistency and do the causal convergence.
 
 ## Your server's architecture (what directories/files do what)
 
