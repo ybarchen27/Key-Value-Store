@@ -125,4 +125,4 @@ Update: The N is like the maximum amount of times(sec) that the sync events was 
 
 1. Implemented should_503() to decide when GET /data/{key} must return a 503 error if replying with the local value would send the client backward in causal history.
 2. Implemented the PUT /view endpoint so each replica stores the defaultShard membership it receives and acknowledges the view with a 200 status code and empty body.
-3. Wrote assignment 2 tests for the PUT /view endpoint, including status-code and empty-body checks along with edge cases such as an empty shard, multiple nodes, and replacing a previous view.
+3. Wrote tests for the PUT /view endpoint, including status-code and empty-body checks along with edge cases such as an empty shard, multiple nodes, and replacing a previous view.
