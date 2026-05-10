@@ -135,7 +135,12 @@ def should_503(client_context, key, stored_entry):
         )
         if result < 0:
             return True
-    # remove the client_max_vc check here — it causes false 503s after sync
+    
+    stored_node = stored_entry.get("node", NODE_ID)
+    if stored_node != NODE_ID and client_max_vc.get(stored_node, 0) > stored_vc.get(stored_node, 0):
+        if key not in client_context:
+            return True
+
     return False
 
 # Since we used JSON to encode cookie, and JSON made the key to be string type, which will cause mismatch comparsion when decoding
@@ -295,7 +300,7 @@ def sync_loop():
         with store_lock:
             now = time.time()
             if unreachable_peers:
-                keys_to_sync = [k for k, t in dirty_keys.items() if now - t <= N * 2]
+                keys_to_sync = list(dirty_keys.keys())
             else:
                 keys_to_sync = [k for k, t in dirty_keys.items() if now - t <= N * 2]
             if not keys_to_sync:
@@ -329,7 +334,7 @@ def sync_loop():
             threads.append((peer["id"], t))
  
         for peer_id, t in threads:
-            t.join(timeout=0.15)  # hard 0.3s wall-clock timeout per peer
+            t.join(timeout=0.5)  # hard 0.3s wall-clock timeout per peer
             if t.is_alive():
                 print(f"SYNC TIMEOUT peer {peer_id}", file=sys.stderr, flush=True)
                 new_unreachable.add(peer_id)
@@ -368,7 +373,8 @@ class Handler(BaseHTTPRequestHandler):
             client_context = parse_cookie(self.headers)
         
             # look up a key from the client's context
-            stored_entry = store.get(key, None)
+            with store_lock:
+                stored_entry = store.get(key, None)
         
             # check if convergence is violated by sending a 503 error code
             if should_503(client_context, key, stored_entry):
@@ -415,11 +421,11 @@ class Handler(BaseHTTPRequestHandler):
                     old_peer_ids = {p["id"] for p in peers}
                     new_peer_ids = {p["id"] for p in new_peers}
                     peers = new_peers
-                if new_peer_ids - old_peer_ids:
-                    now = time.time()
-                    for k in store.keys():
-                        dirty_keys[k] = now
-                    sync_event.set()
+                    if new_peer_ids - old_peer_ids:
+                        now = time.time()
+                        for k in store.keys():
+                            dirty_keys[k] = now
+                        sync_event.set()
                 view_received = True
                 print(f"VIEW UPDATE: peers now = {peers}", file=sys.stderr, flush=True)
             except Exception:
