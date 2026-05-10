@@ -64,6 +64,10 @@ from .tests.asgn2.node_crash_tolerance import node_crash_tolerance
 from .tests.asgn2.new_node_joins import new_node_joins
 from .tests.asgn2.concurrent_writes_converge import concurrent_writes_converge
 from .tests.asgn2.causal_chain_three_clients import causal_chain_three_clients
+from .tests.asgn2.kvs_grow import kvs_grow
+from .tests.asgn2.max_availability import max_availability
+from .tests.asgn2.tricky_causal import tricky_causal
+from .tests.asgn2.cc_stress_test_partitioned import cc_stress_test_partitioned
 
 
 #utils
@@ -123,6 +127,10 @@ tests = [
     TestCase("asgn2: concurrent writes converge", concurrent_writes_converge),
     TestCase("asgn2: 503 then 200 after sync", get_503_then_200_after_sync),
     TestCase("asgn2: causal chain three clients", causal_chain_three_clients),
+    TestCase("asgn2: kvs grow", kvs_grow),
+    TestCase("asgn2: max availability", max_availability),
+    TestCase("asgn2: tricky causal", tricky_causal),
+    TestCase("asgn2: cc stress test partitioned", cc_stress_test_partitioned),
 ]
 
 def safe_path_name(name):

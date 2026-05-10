@@ -21,7 +21,7 @@ COOKIE_NAME = "causal-context"
 KEY_RE = re.compile(r"^[0-9a-zA-Z-]{0,128}$")
 # used to protect shared data, because our servers are multi-threaded, multiple requests might happen at once
 store_lock = threading.Lock()
-dirty_keys = set()
+dirty_keys = {}
 # store[key] = {"value": bytes, "vc": {node_id: counter}, "node": node_id}
 store = {}
  
@@ -261,7 +261,7 @@ unreachable_peers = set()
 view_received = False
 sync_event = threading.Event()
  
-def sync_to_peer(peer, payload, keys_to_sync):
+def sync_to_peer(peer, payload, keys_to_sync, snapshot_vcs):
     try:
         print(f"SYNC ATTEMPT -> {peer['address']}", file=sys.stderr, flush=True)
         r = requests.put(
@@ -271,7 +271,9 @@ def sync_to_peer(peer, payload, keys_to_sync):
         )
         if r.status_code == 200:
             with store_lock:
-                dirty_keys.difference_update(keys_to_sync)
+                for k in keys_to_sync:
+                    if k in store and store[k]["vc"] == snapshot_vcs.get(k):
+                        dirty_keys.pop(k, None)
             print(f"SYNC OK -> {peer['address']}", file=sys.stderr, flush=True)
             return True
     except Exception as e:
@@ -281,23 +283,29 @@ def sync_to_peer(peer, payload, keys_to_sync):
 def sync_loop():
     global unreachable_peers
     while True:
-        sync_event.wait(timeout=N)
+        sync_event.wait(timeout=min(N, 0.5))
         sync_event.clear()
         if not view_received:
             continue
         with store_lock:
+            now = time.time()
             if unreachable_peers:
-                keys_to_sync = list(store.keys())
+                keys_to_sync = [k for k, t in dirty_keys.items() if now - t <= N * 2]
             else:
-                keys_to_sync = list(dirty_keys)
+                keys_to_sync = [k for k, t in dirty_keys.items() if now - t <= N * 2]
             if not keys_to_sync:
                 continue
             current_peers = list(peers)
-            payload = {k: {
-                "value": store[k]["value"].decode("ascii"),
-                "vc": {str(nid): cnt for nid, cnt in store[k]["vc"].items()},
-                "node": store[k]["node"]
-            } for k in keys_to_sync if k in store}
+            payload = {}
+            snapshot_vcs = {}
+            for k in keys_to_sync:
+                if k in store:
+                    payload[k] = {
+                        "value": store[k]["value"].decode("ascii"),
+                        "vc": {str(nid): cnt for nid, cnt in store[k]["vc"].items()},
+                        "node": store[k]["node"]
+                    }
+                    snapshot_vcs[k] = dict(store[k]["vc"])
  
         new_unreachable = set()
         threads = []
@@ -308,7 +316,7 @@ def sync_loop():
                 continue
             t = threading.Thread(
                 target=lambda p=peer: results.__setitem__(
-                    p["id"], sync_to_peer(p, payload, keys_to_sync)
+                    p["id"], sync_to_peer(p, payload, keys_to_sync, snapshot_vcs)
                 ),
                 daemon=True
             )
@@ -316,7 +324,7 @@ def sync_loop():
             threads.append((peer["id"], t))
  
         for peer_id, t in threads:
-            t.join(timeout=0.3)  # hard 0.3s wall-clock timeout per peer
+            t.join(timeout=0.15)  # hard 0.3s wall-clock timeout per peer
             if t.is_alive():
                 print(f"SYNC TIMEOUT peer {peer_id}", file=sys.stderr, flush=True)
                 new_unreachable.add(peer_id)
@@ -403,7 +411,9 @@ class Handler(BaseHTTPRequestHandler):
                     new_peer_ids = {p["id"] for p in new_peers}
                     peers = new_peers
                 if new_peer_ids - old_peer_ids:
-                    dirty_keys.update(store.keys())
+                    now = time.time()
+                    for k in store.keys():
+                        dirty_keys[k] = now
                     sync_event.set()
                 view_received = True
                 print(f"VIEW UPDATE: peers now = {peers}", file=sys.stderr, flush=True)
@@ -455,7 +465,7 @@ class Handler(BaseHTTPRequestHandler):
                 winner = choose_winner(current, entry)
                 store[key] = winner
                 # mark the key that later use for eventual consistency replication
-                dirty_keys.add(key)
+                dirty_keys[key] = time.time()
                 sync_event.set()
                 # update the client's context for the key
                 client_context[key] = {
