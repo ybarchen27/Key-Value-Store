@@ -128,11 +128,16 @@ def should_503(client_context, key, stored_entry):
     stored_vc = normalize_vc(stored_entry.get("vc", {}))
     if key in client_context:
         seen_vc = normalize_vc(client_context[key].get("vc", {}))
-        if vc_compare(stored_vc, seen_vc) == "before":
+        seen_node = client_context[key].get("node", 0)
+        result = entry_total_order_compare(
+            {"vc": stored_vc, "node": stored_entry.get("node", NODE_ID)},
+            {"vc": seen_vc, "node": seen_node}
+        )
+        if result < 0:
             return True
-
     # remove the client_max_vc check here — it causes false 503s after sync
     return False
+
 # Since we used JSON to encode cookie, and JSON made the key to be string type, which will cause mismatch comparsion when decoding
 def normalize_vc(vc):
     """
