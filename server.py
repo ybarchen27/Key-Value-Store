@@ -1,4 +1,4 @@
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 store = {} # A global dictionary to store key-value pairs
 
@@ -32,5 +32,6 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
 if __name__ == "__main__":
-    server = HTTPServer(("0.0.0.0", 8081), Handler)
+    # It lets the server handle multiple requests at once
+    server = ThreadingHTTPServer(("0.0.0.0", 8081), Handler)
     server.serve_forever()
