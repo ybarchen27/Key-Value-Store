@@ -24,7 +24,13 @@
 
 ### Jackson
 
-1. 
+1. put/data/{key} api
+2. put/data/internet/replicate/{key} api
+3. send() - helper function that build send object and send operation to other servers
+4. primary_node() - helper function used to decide the primary node for operation
+5. is_primary() - used to check if this node is primary or not
+6. redirect_to_primary() - used to redirect the request from backup node to primary node
+7. replicate_to_all() - every backup node get a copy of write from the primary node 
 
 ### Amisha
 
