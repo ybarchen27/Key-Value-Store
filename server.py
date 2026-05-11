@@ -1,6 +1,53 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+import os, urllib.request
 store = {} # A global dictionary to store key-value pairs
+# it extracts the environment variable from the container to used as the ID for each replica
+my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
+# It used to keep track a list of known servers
+view = []
+
+# Helper functions
+# # it builds a http request object and doing the send operation, if no response send back within 2 sec, system will failed.
+def send(method, url, body=b"", headers={}):
+    req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    return urllib.request.urlopen(req, timeout=2)
+
+# it helps to decide primary node for the operation, which the node with the smallest id will be primary node
+def primary_node():
+    if not view:
+        return None
+    return min(view, key=lambda n: n["id"])
+
+# it checks if the node is a primary node or not 
+def is_primary():
+    ln = primary_node()
+    return ln is not None and ln["id"] == my_id
+
+# it used to redirect the request when the node send the request to the backup node instead of the primary node
+def redirect_to_primary(handler):
+    ln = primary_node()
+    # if the server has not receive a view yet, return 500
+    if ln is None:
+        handler.send_response(500)
+        handler.end_headers()
+        return
+    # it asks the node to retry the same request at the url
+    handler.send_response(307)
+    handler.send_header("Location", f"http://{ln['address']}{handler.path}")
+    handler.end_headers()
+
+# used for primary/backup replication, every backup node get a copy of write from the primary node 
+def replicate_to_all(key, value):
+    body = value
+    headers = {"Content-Type": "text/plain", "Content-Length": str(len(body))}
+
+    for node in view:
+        if node["id"] == my_id:
+            continue
+
+        url = f"http://{node['address']}/internal/replicate/{key}"
+        send("PUT", url, body, headers)
 
 class Handler(BaseHTTPRequestHandler):
     
@@ -20,16 +67,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(value)
     
     def do_PUT(self):
+        global view
         if self.path == "/view": #if messge is empty
             self.send_response(200) # just send a response
             self.end_headers()
         elif self.path.startswith("/data/"): #if messege contains data
-            key = self.path[len("/data/"):] #get key from data
-            length = int(self.headers.get("Content-Length", 0)) #get length of value
-            value = self.rfile.read(length) #read the value
-            store[key] = value #store value with key
-            self.send_response(200) #regular response
+            # if the node has no view, return 500
+            if not view:
+                self.send_response(500)
+                self.end_headers()
+                return
+            # Check if the node is primary, if not redirect it to the primary node for the write
+            if not is_primary():
+                redirect_to_primary(self)
+                return
+
+            key = self.path[len("/data/"):]
+            length = int(self.headers.get("Content-Length", 0))
+            value = self.rfile.read(length)
+
+            try:
+                replicate_to_all(key, value)
+            except Exception:
+                # it returns service unavailable status code if the primary node did not get all the asks from replicas 
+                self.send_response(503)
+                self.end_headers()
+                return
+
+            store[key] = value
+            # once the primary node get the acks from replicas, return 200 code
+            self.send_response(200)
             self.end_headers()
+            return
+        elif self.path.startswith("/internal/replicate/"):
+            key = self.path[len("/internal/replicate/"):]
+            # it reads the request body size
+            length = int(self.headers.get("Content-Length", 0))
+            # it extracts the values linked to the key based on the length we extracted
+            value = self.rfile.read(length)
+
+            store[key] = value
+
+            self.send_response(200)
+            self.end_headers()
+            return
+
+        # return 404 not found if the path was invalid
+        self.send_response(404)
+        self.end_headers()
 
 if __name__ == "__main__":
     # It lets the server handle multiple requests at once
