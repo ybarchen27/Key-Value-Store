@@ -37,6 +37,7 @@ class KVSTestFixture:
         sync_time: int = 10,
     ):
         self.conductor = conductor
+        conductor._parent = self
         self.dir = dir
         self.node_count = node_count
         self.clients: list[KVSClient] = []
