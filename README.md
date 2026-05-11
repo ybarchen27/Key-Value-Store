@@ -16,7 +16,7 @@
 2. we have a synchronization loop will be happen in N seconds, which is an environment variable we set to control the timing for synchronization, and the loop will make updates to all replicas
 3. if unreachable_peers is empty, meaning there is no failed sync server, then it will only sync those modified keys that stored in the dirty_keys, which is more efficient, no need to sync all the keys in the store every times during the synchronization.
 4. If unreachable_peers is not empty, meaning there are failed sync servers exist, then it will sync all the keys that are in the store to ensure every replicas are updated.
-Update: The N is like the maximum amount of times(sec) that the sync events was going to wait for a new write, and if there are no new write happen, the system will just sync every N seconds. If there is a new write, the system trigger the synchronization Loop in the step 2 and propagate the new writes across the nodes.
+`Update`: The N is like the maximum amount of times(sec) that the sync events was going to wait for a new write, and if there are no new write happen, the system will just sync every N seconds. If there is a new write, the system trigger the synchronization Loop in the step 2 and propagate the new writes across the nodes.
 
 ## How you did causal convergence (which tiebreaking strategy, what you put in your cookie, etc)
 
