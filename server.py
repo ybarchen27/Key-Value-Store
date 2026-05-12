@@ -56,6 +56,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200) # just send a response
             self.end_headers()
         elif self.path.startswith("/data/"): #if messege contains data
+
+            if not view: #if a view hasn't been recived return 500
+                self.send_response(500)
+                self.end_headers()
+                return
+
+            if not is_primary(): #for strong consistency redirect to primary
+                redirect_to_primary(self)
+                return
+
             key = self.path[len("/data/"):] #get key from data
             if key not in store: 
                 self.send_response(404) #return 404 error
