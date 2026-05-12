@@ -7,6 +7,7 @@ my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
 view = []
 
+
 # Helper functions
 # # it builds a http request object and doing the send operation, if no response send back within 2 sec, system will failed.
 def send(method, url, body=b"", headers={}):
@@ -48,6 +49,16 @@ def replicate_to_all(key, value):
 
         url = f"http://{node['address']}/internal/replicate/{key}"
         send("PUT", url, body, headers)
+
+# returns True if the node at address responds to a liveness check
+# within timeout seconds, False otherwise
+def ping_node(address, timeout = 0.3):
+    try: 
+        request = urllib.request.Request(f"http://{address}/ping", method = "GET")
+        with urllib.request.urlopen(request, timeout = timeout) as response:
+            return response.status == 200
+    except Exception:
+        return False
 
 class Handler(BaseHTTPRequestHandler):
     
