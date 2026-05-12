@@ -1,6 +1,6 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-import os, urllib.request
+import os, urllib.request, time
 store = {} # A global dictionary to store key-value pairs
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
@@ -33,12 +33,17 @@ def redirect_to_primary(handler):
         handler.send_response(500)
         handler.end_headers()
         return
+    # check if the primary node is reachable, if not return 503, service unavailable
+    if not ping_node(ln["address"]):
+        handler.send_response(503)
+        handler.end_headers()
+        return
     # it asks the node to retry the same request at the url
     handler.send_response(307)
     handler.send_header("Location", f"http://{ln['address']}{handler.path}")
     handler.end_headers()
 
-# used for primary/backup replication, every backup node get a copy of write from the primary node 
+# used for primary/backup replication, every backup node get a copy of write from the primary node, it will keep retry if the replication fail
 def replicate_to_all(key, value):
     body = value
     headers = {"Content-Type": "text/plain", "Content-Length": str(len(body))}
@@ -48,7 +53,13 @@ def replicate_to_all(key, value):
             continue
 
         url = f"http://{node['address']}/internal/replicate/{key}"
-        send("PUT", url, body, headers)
+
+        while True:
+            try:
+                send("PUT", url, body, headers)
+                break
+            except Exception:
+                time.sleep(0.2)
 
 # returns True if the node at address responds to a liveness check
 # within timeout seconds, False otherwise
@@ -107,16 +118,9 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0))
             value = self.rfile.read(length)
 
-            try:
-                replicate_to_all(key, value)
-            except Exception:
-                # it returns service unavailable status code if the primary node did not get all the asks from replicas 
-                self.send_response(503)
-                self.end_headers()
-                return
-
+            replicate_to_all(key, value)
             store[key] = value
-            # once the primary node get the acks from replicas, return 200 code
+
             self.send_response(200)
             self.end_headers()
             return
