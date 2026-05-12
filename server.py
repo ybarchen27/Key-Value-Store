@@ -1,6 +1,6 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-import os, urllib.request, time
+import json, os, urllib.request, time
 store = {} # A global dictionary to store key-value pairs
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
@@ -64,7 +64,7 @@ def replicate_to_all(key, value):
 # returns True if the node at address responds to a liveness check
 # within timeout seconds, False otherwise
 def ping_node(address, timeout = 0.3):
-    try: 
+    try:
         request = urllib.request.Request(f"http://{address}/ping", method = "GET")
         with urllib.request.urlopen(request, timeout = timeout) as response:
             return response.status == 200
@@ -101,8 +101,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         global view
         if self.path == "/view": #if messge is empty
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(length)
+                data = json.loads(body.decode("utf-8"))
+
+                if "view" in data:
+                    data = data["view"]
+
+                view = data["defaultShard"]
+            except Exception:
+                self.send_response(400)
+                self.end_headers()
+                return
+
             self.send_response(200) # just send a response
             self.end_headers()
+            return
         elif self.path.startswith("/data/"): #if messege contains data
             # if the node has no view, return 500
             if not view:

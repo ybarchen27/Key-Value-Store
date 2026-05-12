@@ -41,6 +41,7 @@
 
 ### Darlene
 
-1.
+1. PUT `/view` endpoint so the server reads the JSON request body and saves the current replica view.
+2. Added error handling for malformed view requests.
 
 ## 7. No more than one paragraph on how your group used LLMs to complete the assignment
