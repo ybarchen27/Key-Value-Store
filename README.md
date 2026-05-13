@@ -33,7 +33,8 @@
 ### Amisha
 
 1. get /ping api
-2. ping_node () - helper function that sends a single liveness check to a peer node and returns True if it responds 200 within the timeout, False otherwise
+2. ping_node () - helper function that sends a single liveness check to a peer node and returns True
+   if it responds 200 within the timeout, False otherwise
 
 ### Yuval
 
