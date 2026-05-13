@@ -54,12 +54,10 @@ def replicate_to_all(key, value):
 
         url = f"http://{node['address']}/internal/replicate/{key}"
 
-        while True:
-            try:
-                send("PUT", url, body, headers)
-                break
-            except Exception:
-                time.sleep(0.2)
+        try:
+            send("PUT", url, body, headers)
+        except Exception:
+            pass
 
 # returns True if the node at address responds to a liveness check
 # within timeout seconds, False otherwise
@@ -77,6 +75,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/ping": #if messge is empty
             self.send_response(200) # just send a response
             self.end_headers()
+            return
+        elif self.path == "/internal/keys":
+            body = json.dumps({k: v.decode() for k, v in store.items()}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         elif self.path.startswith("/data/"): #if messege contains data
             key = self.path[len("/data/"):] #get key from data
@@ -125,6 +131,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(400)
                 self.end_headers()
                 return
+            
+            if not store:
+                for node in view:
+                    if node["id"] == my_id:
+                        continue
+                    try:
+                        req = urllib.request.Request(
+                            f"http://{node['address']}/internal/keys",
+                            method="GET"
+                        )
+                        with urllib.request.urlopen(req, timeout=2) as resp:
+                            payload = json.loads(resp.read().decode())
+                            for k, v in payload.items():
+                                store[k] = v.encode()
+                        break
+                    except Exception:
+                        continue
 
             self.send_response(200) # just send a response
             self.end_headers()

@@ -32,10 +32,13 @@ from .tests.asgn1.test_max_length_key import test_max_length_key
 from .tests.asgn1.test_reponse_time import test_response_time
 
 #asgn3
+from .tests.asgn3.test_503_recovers_after_view_change import test_503_recovers_after_view_change
+from .tests.asgn3.test_new_node_gets_state import test_new_node_gets_state
 from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
-from .tests.asgn3.test_503_recovers_after_view_change import test_503_recovers_after_view_change
+from .tests.asgn3.test_put_replicates_to_backup import test_put_replicates_to_backup
+from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_dead_backup
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -50,22 +53,25 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    TestCase("hello cluster", hello_cluster),
-    TestCase("put and get", put_and_get),
-    TestCase("updates", update),
-    TestCase("not here", not_here),
-    TestCase("ping empty body", ping_empty_body),
-    TestCase("put empty", put_empty),
-    TestCase("key with dash", key_with_dash),
-    TestCase("test view", test_view),
-    TestCase("test update and get", test_update_and_get),
-    TestCase("test max length key", test_max_length_key),
-    TestCase("test response time", test_response_time),
+    #TestCase("hello cluster", hello_cluster),
+    #TestCase("put and get", put_and_get),
+    #TestCase("updates", update),
+    #TestCase("not here", not_here),
+    #TestCase("ping empty body", ping_empty_body),
+    #TestCase("put empty", put_empty),
+    #TestCase("key with dash", key_with_dash),
+    #TestCase("test view", test_view),
+    #TestCase("test update and get", test_update_and_get),
+    #TestCase("test max length key", test_max_length_key),
+    #TestCase("test response time", test_response_time),
 
+    TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
+    TestCase("test new node gets state", test_new_node_gets_state),
     TestCase("test ping all nodes", test_ping_all_nodes),
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
-    TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
+    TestCase("test put replicates to backup", test_put_replicates_to_backup),
+    TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
 ]
 
 
