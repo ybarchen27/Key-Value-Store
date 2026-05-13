@@ -1,6 +1,6 @@
-from ..utils.containers import ClusterConductor
-from ..utils.kvs_api import KVSClient, KVSTestFixture
-from ..utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.util import Logger
 
 # 7 Update then GET returns the newest value — the update test only checks PUT status codes, it never does a GET after to verify the updated value is returned!
 
