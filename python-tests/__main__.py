@@ -18,17 +18,32 @@ import re
 import sys
 from datetime import datetime
 
-from .tests.hello import hello_cluster
-from .tests.put_and_get import put_and_get
-from .tests.update import update
-from .tests.not_here import not_here
-from .tests.ping_empty_body import ping_empty_body
-from .tests.put_empty import put_empty
-from .tests.key_with_dash import key_with_dash
-from .tests.test_view import test_view
-from .tests.test_update_and_get import test_update_and_get
-from .tests.test_max_length_key import test_max_length_key
-from .tests.test_reponse_time import test_response_time
+#asgn1
+from .tests.asgn1.hello import hello_cluster
+from .tests.asgn1.put_and_get import put_and_get
+from .tests.asgn1.update import update
+from .tests.asgn1.not_here import not_here
+from .tests.asgn1.ping_empty_body import ping_empty_body
+from .tests.asgn1.put_empty import put_empty
+from .tests.asgn1.key_with_dash import key_with_dash
+from .tests.asgn1.test_view import test_view
+from .tests.asgn1.test_update_and_get import test_update_and_get
+from .tests.asgn1.test_max_length_key import test_max_length_key
+from .tests.asgn1.test_reponse_time import test_response_time
+
+#asgn3
+from .tests.asgn3.test_replication import test_replication
+from .tests.asgn3.test_backup_put_redirect import test_backup_put_redirect
+from .tests.asgn3.test_backup_get_redirect import test_backup_get_redirect
+from .tests.asgn3.test_new_node_state_sync import test_new_node_state_sync
+from .tests.asgn3.test_node_removed_from_view import test_node_removed_from_view
+from .tests.asgn3.test_no_view_returns_500 import test_no_view_returns_500
+from .tests.asgn3.test_primary_crash_failover import test_primary_crash_failover
+from .tests.asgn3.test_backup_crash import test_backup_crash
+from .tests.asgn3.test_partition_blocks_writes import test_partition_blocks_writes
+from .tests.asgn3.test_write_ordering import test_write_ordering
+
+#utils
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
 from .utils.util import Logger, global_logger, log
@@ -52,6 +67,17 @@ tests = [
     TestCase("test update and get", test_update_and_get),
     TestCase("test max length key", test_max_length_key),
     TestCase("test response time", test_response_time),
+
+    TestCase("test replication", test_replication),
+    TestCase("test backup put redirect", test_backup_put_redirect),
+    TestCase("test backup get redirect", test_backup_get_redirect),
+    TestCase("test new node state sync", test_new_node_state_sync),
+    TestCase("test node removed from view", test_node_removed_from_view),
+    TestCase("test no view returns 500", test_no_view_returns_500),
+    TestCase("test primary crash failover", test_primary_crash_failover),
+    TestCase("test backup crash", test_backup_crash),
+    TestCase("test partition blocks writes", test_partition_blocks_writes),
+    TestCase("test write ordering", test_write_ordering),
 ]
 
 
