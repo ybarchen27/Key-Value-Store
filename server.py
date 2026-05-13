@@ -77,26 +77,37 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/ping": #if messge is empty
             self.send_response(200) # just send a response
             self.end_headers()
+            return
         elif self.path.startswith("/data/"): #if messege contains data
+            key = self.path[len("/data/"):] #get key from data
+            if not view:
+                # if no view yet, just make it check the key, if not exist, return 404
+                if key not in store:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
 
-            if not view: #if a view hasn't been recived return 500
-                self.send_response(500)
+                value = store[key]
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(value)))
                 self.end_headers()
+                self.wfile.write(value)
                 return
 
             if not is_primary(): #for strong consistency redirect to primary
                 redirect_to_primary(self)
                 return
 
-            key = self.path[len("/data/"):] #get key from data
             if key not in store: 
                 self.send_response(404) #return 404 error
                 self.end_headers()
+                return
             else:
                 self.send_response(200) #return regular reponse
                 self.end_headers()
                 value = store[key]
                 self.wfile.write(value)
+                return
     
     def do_PUT(self):
         global view
@@ -119,19 +130,19 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         elif self.path.startswith("/data/"): #if messege contains data
-            # if the node has no view, return 500
+            key = self.path[len("/data/"):]
+            length = int(self.headers.get("Content-Length", 0))
+            value = self.rfile.read(length)
+            # if the node has no view, return 200
             if not view:
-                self.send_response(500)
+                store[key] = value
+                self.send_response(200)
                 self.end_headers()
                 return
             # Check if the node is primary, if not redirect it to the primary node for the write
             if not is_primary():
                 redirect_to_primary(self)
                 return
-
-            key = self.path[len("/data/"):]
-            length = int(self.headers.get("Content-Length", 0))
-            value = self.rfile.read(length)
 
             replicate_to_all(key, value)
             store[key] = value

@@ -42,6 +42,10 @@ from .tests.asgn3.test_primary_crash_failover import test_primary_crash_failover
 from .tests.asgn3.test_backup_crash import test_backup_crash
 from .tests.asgn3.test_partition_blocks_writes import test_partition_blocks_writes
 from .tests.asgn3.test_write_ordering import test_write_ordering
+from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
+from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
+from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
+from .tests.asgn3.test_503_recovers_after_view_change import test_503_recovers_after_view_change
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -78,6 +82,10 @@ tests = [
     TestCase("test backup crash", test_backup_crash),
     TestCase("test partition blocks writes", test_partition_blocks_writes),
     TestCase("test write ordering", test_write_ordering),
+    TestCase("test ping all nodes", test_ping_all_nodes),
+    TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
+    TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
+    TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
 ]
 
 
@@ -124,7 +132,7 @@ class TestRunner:
         self.conductor.cleanup_hanging(group_only=True)
 
 
-timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H:%M:%S")
+timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H-%M-%S")
 DEBUG_OUTPUT_DIR = os.path.join(os.getcwd(), timestamp)
 os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
 log(f"Debug output will be saved in: {DEBUG_OUTPUT_DIR}")
@@ -218,9 +226,9 @@ def main():
             run_tests.append(test)
             logger("\n")
             if score:
-                logger(f"✓ PASSED {test.name}")
+                logger(f" PASSED {test.name}")
             else:
-                logger(f"✗ FAILED {test.name}: {reason}")
+                logger(f" FAILED {test.name}: {reason}")
             return score
 
     print("Running tests sequentially")
@@ -235,7 +243,7 @@ def main():
         logger = Logger(files=(log_file, sys.stderr))
         logger("\n== TEST SUMMARY ==\n")
         for test in run_tests:
-            logger(f"  - {test.name}: {'✓' if test.score else '✗'}\n")
+            logger(f"  - {test.name}: {'yes' if test.score else 'no'}\n")
 
     runner.cleanup_environment()
 

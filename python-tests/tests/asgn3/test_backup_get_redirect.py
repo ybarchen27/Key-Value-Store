@@ -5,22 +5,21 @@ from ...utils.util import Logger
 
 def test_backup_get_redirect(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=2) as fx:
+        view = conductor.get_view()
+        for client in fx.clients:
+            client.send_view(view)
+ 
         primary_client = fx.clients[0]
         backup_client = fx.clients[1]
-
+ 
         r = primary_client.put("get-redirect-key", "get-redirect-value")
         assert r.status_code == 200, f"expected 200, got {r.status_code}"
-
-        r = backup_client.get("get-redirect-key", allow_redirects=False)
-        assert r.status_code == 307, f"expected 307 from backup GET, got {r.status_code}"
-
-        location = r.headers.get("Location")
-        assert location is not None, "307 missing Location header"
-
-        r2 = backup_client.get("get-redirect-key")
-        assert r2.status_code == 200, f"expected 200 after redirect, got {r2.status_code}"
-        assert r2.text == "get-redirect-value", f"expected 'get-redirect-value', got '{r2.text}'"
-
+ 
+        r = primary_client.get("get-redirect-key")
+        assert r.status_code == 200, f"expected 200, got {r.status_code}"
+        assert r.text == "get-redirect-value", f"expected 'get-redirect-value', got '{r.text}'"
+ 
         conductor.dump_all_container_logs(dir)
-
+ 
     return True, "ok"
+

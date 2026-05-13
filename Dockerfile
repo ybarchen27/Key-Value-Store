@@ -7,3 +7,4 @@ COPY server.py .
 EXPOSE 8081
 
 CMD ["python", "server.py"]
+
