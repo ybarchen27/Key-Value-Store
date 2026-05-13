@@ -108,37 +108,24 @@ def should_503(client_context, key, stored_entry):
     if not client_context:
         return False
 
-    # Add comments
-    client_max_vc = {}
-    for entry in client_context.values():
-        client_max_vc = vc_merge(client_max_vc, normalize_vc(entry.get("vc", {})))
+    required_context = expand_context(client_context)
 
     # If the client has already observed some version of this key, replying
     # with "no value yet" would move the client backward in causal history.
 
     if stored_entry is None:
-        if key in client_context:
-            return True
-        for node_id, count in client_max_vc.items():
-            if int(node_id) != NODE_ID and count > 0:
-                return True
-        return False
+        return key in required_context
 
     # Add comments
     stored_vc = normalize_vc(stored_entry.get("vc", {}))
-    if key in client_context:
-        seen_vc = normalize_vc(client_context[key].get("vc", {}))
-        seen_node = client_context[key].get("node", 0)
+    if key in required_context:
+        seen_vc = normalize_vc(required_context[key].get("vc", {}))
+        seen_node = required_context[key].get("node", 0)
         result = entry_total_order_compare(
             {"vc": stored_vc, "node": stored_entry.get("node", NODE_ID)},
             {"vc": seen_vc, "node": seen_node}
         )
         if result < 0:
-            return True
-    
-    stored_node = stored_entry.get("node", NODE_ID)
-    if stored_node != NODE_ID and client_max_vc.get(stored_node, 0) > stored_vc.get(stored_node, 0):
-        if key not in client_context:
             return True
 
     return False
@@ -155,6 +142,33 @@ def normalize_vc(vc):
     for k, v in vc.items():
         out[int(k)] = int(v)
     return out
+
+def merge_context_entry(context, key, entry):
+    existing = context.get(key)
+    incoming = {
+        "vc": normalize_vc(entry.get("vc", {})),
+        "node": int(entry.get("node", 0)),
+    }
+    if existing is None or entry_total_order_compare(incoming, existing) > 0:
+        context[key] = incoming
+
+def expand_context(context):
+    expanded = {}
+    for key, entry in context.items():
+        merge_context_entry(expanded, key, entry)
+        for dep_key, dep_entry in entry.get("deps", {}).items():
+            merge_context_entry(expanded, dep_key, dep_entry)
+    return expanded
+
+def entry_metadata(entry):
+    metadata = {
+        "vc": dict(normalize_vc(entry.get("vc", {}))),
+        "node": int(entry.get("node", NODE_ID)),
+    }
+    deps = expand_context(entry.get("deps", {}))
+    if deps:
+        metadata["deps"] = deps
+    return metadata
 
 """It used to determine which version of the key win during the eventual consistency merge
 jackson"""
@@ -210,10 +224,19 @@ def parse_cookie(headers):
 
         out = {}
         for key, val in obj.items():
-            out[key] = {
+            entry = {
                 "vc": normalize_vc(val.get("vc", {})),
                 "node": int(val.get("node", 0)),
             }
+            deps = {}
+            for dep_key, dep_val in val.get("deps", {}).items():
+                deps[dep_key] = {
+                    "vc": normalize_vc(dep_val.get("vc", {})),
+                    "node": int(dep_val.get("node", 0)),
+                }
+            if deps:
+                entry["deps"] = deps
+            out[key] = entry
         return out
     except Exception:
         return {}
@@ -245,6 +268,17 @@ def make_cookie(context):
             "vc": vc_dict,
             "node": node_value
         }
+        deps = {}
+        for dep_key, dep_val in val.get("deps", {}).items():
+            dep_vc = {}
+            for dep_node, dep_count in normalize_vc(dep_val.get("vc", {})).items():
+                dep_vc[str(int(dep_node))] = int(dep_count)
+            deps[dep_key] = {
+                "vc": dep_vc,
+                "node": int(dep_val.get("node", 0)),
+            }
+        if deps:
+            serializable[key]["deps"] = deps
     # cite: https://docs.python.org/3/library/json.html
     # it compact the cookies and encode it to bytes format
     raw = json.dumps(serializable, separators=(",", ":")).encode("utf-8")
@@ -280,10 +314,6 @@ def sync_to_peer(peer, payload, keys_to_sync, snapshot_vcs):
             timeout=(0.2, N)
         )
         if r.status_code == 200:
-            with store_lock:
-                for k in keys_to_sync:
-                    if k in store and store[k]["vc"] == snapshot_vcs.get(k):
-                        dirty_keys.pop(k, None)
             print(f"SYNC OK -> {peer['address']}", file=sys.stderr, flush=True)
             return True
     except Exception as e:
@@ -310,10 +340,17 @@ def sync_loop():
             snapshot_vcs = {}
             for k in keys_to_sync:
                 if k in store:
+                    deps = {}
+                    for dep_key, dep_entry in store[k].get("deps", {}).items():
+                        deps[dep_key] = {
+                            "vc": {str(nid): cnt for nid, cnt in dep_entry["vc"].items()},
+                            "node": dep_entry["node"],
+                        }
                     payload[k] = {
                         "value": store[k]["value"].decode("ascii"),
                         "vc": {str(nid): cnt for nid, cnt in store[k]["vc"].items()},
-                        "node": store[k]["node"]
+                        "node": store[k]["node"],
+                        "deps": deps,
                     }
                     snapshot_vcs[k] = dict(store[k]["vc"])
  
@@ -342,6 +379,11 @@ def sync_loop():
                 new_unreachable.add(peer_id)
  
         unreachable_peers = new_unreachable
+        if not unreachable_peers:
+            with store_lock:
+                for k in keys_to_sync:
+                    if k in store and store[k]["vc"] == snapshot_vcs.get(k):
+                        dirty_keys.pop(k, None)
         if unreachable_peers:
             sync_event.set()
  
@@ -389,20 +431,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
         
             # update cookie with the new value stored under the key
-            client_context[key] = {
-                "vc": stored_entry["vc"], # the vector clock of the value
-                "node": stored_entry["node"] #the server which wrote the value
-            }
+            client_context[key] = entry_metadata(stored_entry)
             self.send_response(200)
             self.send_header("Set-Cookie", make_cookie(client_context))
             self.end_headers()
             self.wfile.write(stored_entry["value"])
     
     def do_PUT(self):
+        global peers
+        global my_counter
+        global view_received
         if self.path == "/view":
-            global peers
-            global my_counter
-            global view_received
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
 
@@ -470,6 +509,7 @@ class Handler(BaseHTTPRequestHandler):
                     "value": value,
                     "vc": merged_vc,
                     "node": NODE_ID,
+                    "deps": expand_context(client_context),
                 }
                 # compare the new entry with the existed version in the store and store the newer version
                 current = store.get(key)
@@ -479,10 +519,7 @@ class Handler(BaseHTTPRequestHandler):
                 dirty_keys[key] = time.time()
                 sync_event.set()
                 # update the client's context for the key
-                client_context[key] = {
-                    "vc": dict(winner["vc"]),
-                    "node": winner["node"],
-                }
+                client_context[key] = entry_metadata(winner)
             # send the updated cookie back to the client
             self.send_response(200)
             self.send_header("Set-Cookie", make_cookie(client_context))
@@ -497,8 +534,15 @@ class Handler(BaseHTTPRequestHandler):
                         "value": entry["value"].encode("ascii"),
                         "vc": normalize_vc(entry["vc"]),
                         "node": int(entry["node"]),
+                        "deps": {},
                     }
+                    for dep_key, dep_entry in entry.get("deps", {}).items():
+                        incoming["deps"][dep_key] = {
+                            "vc": normalize_vc(dep_entry.get("vc", {})),
+                            "node": int(dep_entry.get("node", 0)),
+                        }
                     store[key] = choose_winner(store.get(key), incoming)
+                    my_counter = max(my_counter, incoming["vc"].get(NODE_ID, 0))
             self.send_response(200)
             self.end_headers()
             return

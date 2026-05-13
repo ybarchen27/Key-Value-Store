@@ -19,25 +19,39 @@ def cc_stress_test_partitioned(conductor: ClusterConductor, dir, log: Logger):
         num_clients = 10
         clients = [KVSMultiClient(conductor) for _ in range(num_clients)]
  
+        rng = random.Random(138)
         written_on_node = {0: {}, 1: {}}
  
-        log("\n> RUNNING 100 RANDOM PUTS TO NODE 0")
-        ops = 0
+        log("\n> RUNNING 100 RANDOM PUTS/GETS TO NODE 0")
+        put_ops = 0
+        get_ops = 0
         for i in range(100):
-            client = clients[i % num_clients]
-            key = f"key{i % 20}"
-            value = f"val{i}"
-            r = client.put(0, key, value)
-            assert r.status_code == 200, (
-                f"expected 200 for put {key}={value}, got {r.status_code}"
-            )
-            written_on_node[0][key] = value
-            ops += 1
+            client = clients[rng.randrange(num_clients)]
+            should_put = not written_on_node[0] or rng.random() < 0.65
+            if should_put:
+                key = f"key{rng.randrange(20)}"
+                value = f"val{i}"
+                r = client.put(0, key, value)
+                assert r.status_code == 200, (
+                    f"expected 200 for put {key}={value}, got {r.status_code}"
+                )
+                written_on_node[0][key] = value
+                put_ops += 1
+            else:
+                key = rng.choice(list(written_on_node[0].keys()))
+                r = client.get(0, key)
+                assert r.status_code == 200, (
+                    f"expected 200 for random get {key}, got {r.status_code}"
+                )
+                assert r.text == written_on_node[0][key], (
+                    f"expected '{written_on_node[0][key]}' for {key}, got '{r.text}'"
+                )
+                get_ops += 1
  
-        log(f"\n> COMPLETED {ops} PUTS TO NODE 0")
+        log(f"\n> COMPLETED {put_ops} PUTS AND {get_ops} GETS TO NODE 0")
  
         relay = KVSMultiClient(conductor)
-        for key in list(written_on_node[0].keys())[:10]:
+        for key in written_on_node[0]:
             r = relay.get(0, key)
             assert r.status_code == 200, (
                 f"expected 200 for relay get {key}, got {r.status_code}"
@@ -69,7 +83,6 @@ def cc_stress_test_partitioned(conductor: ClusterConductor, dir, log: Logger):
  
         log("\n> VERIFYING ALL KEYS ON BOTH NODES AFTER SYNC")
         fresh = KVSMultiClient(conductor)
- 
         for key, value in written_on_node[0].items():
             r = fresh.get(1, key)
             assert r.status_code == 200, (

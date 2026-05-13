@@ -5,37 +5,33 @@
 
 ## How you did eventual consistency (syncing between your servers)
 
-1. we set an environment variable N to control the timming of synchronization. it was used to determine the synchronization interval in between the servers.
-2. we have a dirty_keys set that contained all the keys been modified and probably need to sync in the store.
+1. We set an environment variable N to control the timming of synchronization. N is the maximum amount of seconds the server waits before trying to sync again when there are no new writes.
+2. We have a dirty_keys set that contained all the keys been modified and probably need to sync in the store.
 3. We have a unreachable_peers set that contained all the servers are failed to sync during the synchronization
 
 
 ### The syncing process
 
 1. During each write, we used dirty_keys set to stored the keys been modified
-2. we have a synchronization loop will be happen in N seconds, which is an environment variable we set to control the timing for synchronization, and the loop will make updates to all replicas
-3. if unreachable_peers is empty, meaning there is no failed sync server, then it will only sync those modified keys that stored in the dirty_keys, which is more efficient, no need to sync all the keys in the store every times during the synchronization.
-4. If unreachable_peers is not empty, meaning there are failed sync servers exist, then it will sync all the keys that are in the store to ensure every replicas are updated.
-`Update`: The N is like the maximum amount of times(sec) that the sync events was going to wait for a new write, and if there are no new write happen, the system will just sync every N seconds. If there is a new write, the system trigger the synchronization Loop in the step 2 and propagate the new writes across the nodes.
+2. We have a synchronization loop that waits for either a new write event or a timeout based on N. If a PUT happens, the server marks that key dirty and wakes the sync loop early. If no PUT happens, the loop still wakes up after at most N seconds and checks if there are dirty keys to send.
+3. The sync loop sends the dirty keys to all replicas in the current view. This means the server does not resend the whole key-value store every time. It only sends the keys that changed recently and still need to be propagated.
+4. If unreachable_peers is empty, meaning there is no failed sync server, then it only needs to keep syncing the dirty keys from recent writes.
+5. If unreachable_peers is not empty, meaning there are failed sync servers exist, then the server keeps retrying the dirty keys until the failed peers can receive the updates. Once the partition is healed and there are no new PUT requests, all reachable replicas should have the same values within N seconds.
 
 ## How you did causal convergence (which tiebreaking strategy, what you put in your cookie, etc)
 
-1. we used vector clock to keep track the causal history of each client request. Each entry in the key-value store contained its values, vector clock like a record of causal history that can help us to figure out whether one write is happened before, after, equal or concurrent another write, and the node id, indicated which server created this write.
-2. we created `vc_compare(vc1,vc2)` to compare two vector clocks. if each counter in vc1 less than or equal to vc2, then vc1 happened before vc2. vice versa, counters in vc2 less than or equal to vc1, then vc1 happened after vc2. If every counter are same in between the vc1 and vc2, they are equal. If any of the above conditions not met, they are happened concurrently.
-3. we created `entry_total_order_compare(a,b)` to compare the new entry with the exisiting entry in our store, and using the helper function `vc_compare(vc1, vc2)` to figure out which newer version of entry that we should use. If two writes are concurrent, we break tie using the node id, which the id with larger values considered later happened.
-4. we created the `choose_winner(current,incoming)` that using the helper function that we created `entry_total_order_compare(a,b)` to make all the replicas choose the same winning version during writes and eventual consistent syncing. If the incoming version if later in the ordering, then it will get replace with the current version. Otherwise, current version remains the same.
-5. In the cookie, we stored the key's vector clock and the node_id of the server. when the client makes another write, the server merge all the vector clocks from the cookie into the new write's vector clock. so the cookie will contained a complete causual history of what the client has already seen.
+1. We used vector clock to keep track the causal history of each client request. Each entry in the key-value store contained its values, vector clock like a record of causal history that can help us to figure out whether one write is happened before, after, equal or concurrent another write, and the node id, indicated which server created this write.
+2. We created vc_compare(vc1,vc2) to compare two vector clocks. if each counter in vc1 less than or equal to vc2, then vc1 happened before vc2. vice versa, counters in vc2 less than or equal to vc1, then vc1 happened after vc2. If every counter are same in between the vc1 and vc2, they are equal. If any of the above conditions not met, they are happened concurrently.
+3. We created entry_total_order_compare(a,b) to compare the new entry with the exisiting entry in our store, and using the helper function vc_compare(vc1, vc2) to figure out which newer version of entry that we should use. If two writes are concurrent, we break tie using the node id, which the id with larger values considered later happened.
+4. We created the choose_winner(current,incoming) that using the helper function that we created entry_total_order_compare(a,b) to make all the replicas choose the same winning version during writes and eventual consistent syncing. If the incoming version if later in the ordering, then it will get replace with the current version. Otherwise, current version remains the same.
+5. In the cookie, we stored the key's vector clock and the node_id of the server. We also stored dependency information for values that were caused by earlier reads or writes. This lets a later server know not only the value the client directly saw, but also the previous keys that value depended on.
+6. When the client makes another write, the server merge all the vector clocks from the cookie into the new write's vector clock. so the cookie will contained a complete causual history of what the client has already seen.
 
-### explain how causal history is checked on GETs(update)
-1. When the client send the get requst, the server will parse the cookie to check the causal history stored inside the values
-2. We return 503 if client has seen a value that causally depend on another value but the replica does not have it yet, like carol saw the message bob sent "FUA", but carol has no idea who's Alice.
-3. we return 200 with the values associated with the key, indicate proper Gets request
-4. we return 404 if the key truly not exist in the key/value store and doesn't violate the causal relationship
+### explain how causal history is checked on GETs
+When the client send the GET requst, the server will parse the cookie to check the causal history stored inside the values. The server expands the causal history from the cookie, including dependency information. For example, if Carol has seen Bob's value, and Bob's value depended on Alice's value, then Carol's cookie tells the server that Alice's key is also part of the history. When GET asks for a key, the server checks if that key is in the client's causal history. If the key is in the history but this replica does not have the key yet, the server returns 503. If this replica has the key, the server compares the local version with the version from the client's causal history. If the local version is older than what the client already saw or depends on, returning it would move the client backward, so the server returns 503. We return 200 with the values associated with the key if returning the value does not violate causal convergence. We return 404 if the key truly not exist in the key/value store and doesn't violate the causal relationship.
 
-### explain why including the causal history in client's cookie in PUTs upholds causal convergence(update)
-1. When a client perform a PUT request, the server will merge all the vector clocks from the request's cookie into the new write's vector clock to ensure the new write was causally depend on the previous writes.
-2. Without the merging of the new and old vector clock, a new write in the replica might not see any previous dependent write that will break the causal consistency. 
-3. To maintain a correct causal relationnship record in the cookie that allow the later Gets request to enforce the correct ordering and detect the violation of causal consistency and do the causal convergence.
+### explain why including the causal history in client's cookie in PUTs upholds causal convergence
+When a client perform a PUT request, the server will merge all the vector clocks from the request's cookie into the new write's vector clock to ensure the new write was causally depend on the previous writes and reads. This matches the assignment's happens-before rules. If a client does PUT x before PUT y, then x happened before y. If a client does GET x and then PUT y, then the value returned by GET x happened before y. Without the merging of the new and old vector clock, a new write in the replica might not see any previous dependent write that will break the causal consistency. The cookie also carries dependencies forward, so if another client later reads this new value, that client will also learn the history that came before it. Then if the client asks another replica for one of those earlier keys and that replica is missing it or has an older version, the replica can correctly return 503. To maintain a correct causal relationnship record in the cookie that allow the later Gets request to enforce the correct ordering and detect the violation of causal consistency and do the causal convergence.
 
 ## Your server's architecture (what directories/files do what)
 
