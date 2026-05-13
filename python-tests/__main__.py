@@ -53,17 +53,17 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    #TestCase("hello cluster", hello_cluster),
-    #TestCase("put and get", put_and_get),
-    #TestCase("updates", update),
-    #TestCase("not here", not_here),
-    #TestCase("ping empty body", ping_empty_body),
-    #TestCase("put empty", put_empty),
-    #TestCase("key with dash", key_with_dash),
-    #TestCase("test view", test_view),
-    #TestCase("test update and get", test_update_and_get),
-    #TestCase("test max length key", test_max_length_key),
-    #TestCase("test response time", test_response_time),
+    TestCase("hello cluster", hello_cluster),
+    TestCase("put and get", put_and_get),
+    TestCase("updates", update),
+    TestCase("not here", not_here),
+    TestCase("ping empty body", ping_empty_body),
+    TestCase("put empty", put_empty),
+    TestCase("key with dash", key_with_dash),
+    TestCase("test view", test_view),
+    TestCase("test update and get", test_update_and_get),
+    TestCase("test max length key", test_max_length_key),
+    TestCase("test response time", test_response_time),
 
     TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
     TestCase("test new node gets state", test_new_node_gets_state),
