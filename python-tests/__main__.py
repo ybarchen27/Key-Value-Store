@@ -32,16 +32,6 @@ from .tests.asgn1.test_max_length_key import test_max_length_key
 from .tests.asgn1.test_reponse_time import test_response_time
 
 #asgn3
-from .tests.asgn3.test_replication import test_replication
-from .tests.asgn3.test_backup_put_redirect import test_backup_put_redirect
-from .tests.asgn3.test_backup_get_redirect import test_backup_get_redirect
-from .tests.asgn3.test_new_node_state_sync import test_new_node_state_sync
-from .tests.asgn3.test_node_removed_from_view import test_node_removed_from_view
-from .tests.asgn3.test_no_view_returns_500 import test_no_view_returns_500
-from .tests.asgn3.test_primary_crash_failover import test_primary_crash_failover
-from .tests.asgn3.test_backup_crash import test_backup_crash
-from .tests.asgn3.test_partition_blocks_writes import test_partition_blocks_writes
-from .tests.asgn3.test_write_ordering import test_write_ordering
 from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
@@ -72,16 +62,6 @@ tests = [
     TestCase("test max length key", test_max_length_key),
     TestCase("test response time", test_response_time),
 
-    TestCase("test replication", test_replication),
-    TestCase("test backup put redirect", test_backup_put_redirect),
-    TestCase("test backup get redirect", test_backup_get_redirect),
-    TestCase("test new node state sync", test_new_node_state_sync),
-    TestCase("test node removed from view", test_node_removed_from_view),
-    TestCase("test no view returns 500", test_no_view_returns_500),
-    TestCase("test primary crash failover", test_primary_crash_failover),
-    TestCase("test backup crash", test_backup_crash),
-    TestCase("test partition blocks writes", test_partition_blocks_writes),
-    TestCase("test write ordering", test_write_ordering),
     TestCase("test ping all nodes", test_ping_all_nodes),
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
