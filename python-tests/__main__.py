@@ -132,7 +132,7 @@ class TestRunner:
         self.conductor.cleanup_hanging(group_only=True)
 
 
-timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H:%M:%S")
+timestamp = datetime.now().strftime("test_results/%Y_%m_%d_%H-%M-%S")
 DEBUG_OUTPUT_DIR = os.path.join(os.getcwd(), timestamp)
 os.makedirs(DEBUG_OUTPUT_DIR, exist_ok=True)
 log(f"Debug output will be saved in: {DEBUG_OUTPUT_DIR}")
@@ -226,9 +226,9 @@ def main():
             run_tests.append(test)
             logger("\n")
             if score:
-                logger(f"✓ PASSED {test.name}")
+                logger(f" PASSED {test.name}")
             else:
-                logger(f"✗ FAILED {test.name}: {reason}")
+                logger(f" FAILED {test.name}: {reason}")
             return score
 
     print("Running tests sequentially")
@@ -243,7 +243,7 @@ def main():
         logger = Logger(files=(log_file, sys.stderr))
         logger("\n== TEST SUMMARY ==\n")
         for test in run_tests:
-            logger(f"  - {test.name}: {'✓' if test.score else '✗'}\n")
+            logger(f"  - {test.name}: {'yes' if test.score else 'no'}\n")
 
     runner.cleanup_environment()
 
