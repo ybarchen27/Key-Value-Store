@@ -452,6 +452,8 @@ class ClusterConductor:
         view_changed = False
         for i in node_ids:
             node = self.nodes[i]
+            if net_name in node.networks:  # add this
+                continue  
             self.log(f"    connecting {node.name} to network {net_name}")
             run_cmd_bg(
                 [
@@ -495,6 +497,21 @@ class ClusterConductor:
             and hasattr(self, "_parent")
         ):
             self._parent.rebroadcast_view(self.get_view())
+
+    def partition_nodes(self, group_a: List[int], group_b: List[int]) -> None:
+        self.partition(group_a, "a")
+        self.partition(group_b, "b")
+
+    def heal_partition(self) -> None:
+        # reconnect all nodes back to the base network
+        for node in self.nodes:
+            if self.base_net_name not in node.networks:
+                run_cmd_bg(
+                    [CONTAINER_ENGINE, "network", "connect", self.base_net_name, node.name],
+                    verbose=True,
+                    error_prefix=f"failed to reconnect {node.name} to base network",
+                )
+                node.networks.append(self.base_net_name)
 
     def crash_machine(self, node_id: int) -> None:
         node = self.nodes[node_id]
