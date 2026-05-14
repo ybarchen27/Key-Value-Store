@@ -29,11 +29,7 @@
 
 ## 5. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
-`test_put_replicates_to_backup():` checks if the process of replication is working by writing to the primary, crashing it, then promoting a backup and asking it for the values. For this code to be correct the new primary must return the same values as the old one without any 404 errors.
-`test_new_node_gets_state():` Checks that if the primary is removed in a view chages and a backup is prompet as a new primary that backup can return the adequete data.
-`test_replicate_skips_dead_backup():` Checks that the backup will reply to the client in adequete period of time that is fast but not too fast that it would violate strong consistency in a case of partition or a dead backup.
-`test_primary_serves_gets_when_partitioned():` Checks for the readablity of GET requests during partitions (If the servers are alive but partioned from each other there has to be a one node that reposnds to GEt requests at the very least)
-`test_view_ip_change():` Tests for the nodes reactions when IP address are changed (when IP is changed the nodes must acknowledge the change within a N period of limited time via 200 status code)
+Our testing strategy was failure-mode driven — instead of testing methods or endpoints one by one, we listed out the ways the system could break and wrote one test per failure mode. Each test sets up a clean cluster, causes exactly one fault, and checks both the immediate response and the recovered state, so if a test fails we know which subsystem to look at. We tested at the HTTP level rather than unit-testing internal functions, since the spec is written in terms of status codes and response bodies, and the bugs we actually cared about (hanging requests, wrong redirects, lost replication state) only show up across node boundaries. We also added timing assertions (`elapsed < 3.0`, `elapsed < 5.0`) on purpose — a correctness-only test would still pass if `ping_node` hung forever, so every fault test has a wall-clock bound to catch missing timeouts. For coverage we tried to make sure every spec requirement had at least one test that would fail if you removed that requirement, and that every fault tool the conductor gives us (`crash_machine`, `partition_nodes`, `send_view`, `broadcast_view`) showed up in at least one test.
 
 ## 6. Which group members did what
 
