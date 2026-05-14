@@ -54,7 +54,7 @@ def replicate_to_all(key, value):
 
         url = f"http://{node['address']}/internal/replicate/{key}"
 
-        try:
+        try: #change fixed replicate all
             send("PUT", url, body, headers)
         except Exception:
             pass
@@ -76,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200) # just send a response
             self.end_headers()
             return
-        elif self.path == "/internal/keys":
+        elif self.path == "/internal/keys": #new internal keys
             body = json.dumps({k: v.decode() for k, v in store.items()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -132,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            if not store:
+            if not store: # new_sync
                 for node in view:
                     if node["id"] == my_id:
                         continue

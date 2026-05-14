@@ -5,19 +5,6 @@ from ...utils.util import Logger
 
 
 def test_new_node_gets_state(conductor: ClusterConductor, dir, log: Logger):
-    """
-    Verifies that replication means all nodes have state, so that when the
-    primary is removed via a view change, the newly promoted primary can
-    immediately serve the previously written keys without 404 or timeout.
-
-    Flow:
-      1. 3-node cluster, broadcast full view, write several keys to primary.
-      2. Crash node 0 (primary).
-      3. Send new 2-node view (nodes 1 and 2) to survivors — node 1 becomes
-         the new primary.
-      4. GET each key from node 1 directly. It must return correct values,
-         proving replication happened and state was not lost.
-    """
     with KVSTestFixture(conductor, dir, log, node_count=3) as fx:
         view = conductor.get_view()
         fx.broadcast_view(view)

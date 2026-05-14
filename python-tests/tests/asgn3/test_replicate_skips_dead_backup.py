@@ -7,14 +7,6 @@ PUT_TIMEOUT = 5.0
 
 
 def test_replicate_skips_dead_backup(conductor: ClusterConductor, dir, log: Logger):
-    """
-    Exposes the infinite-retry bug in replicate_to_all.
-
-    If replicate_to_all loops forever on a dead backup, the primary will
-    never respond to the client. This test crashes node 2 without a view
-    change, then PUTs to the primary and times how long it takes. It then
-    promotes node 1 to verify it received the write before node 2 died.
-    """
     with KVSTestFixture(conductor, dir, log, node_count=3) as fx:
         view = conductor.get_view()
         fx.broadcast_view(view)
