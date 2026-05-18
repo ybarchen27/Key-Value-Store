@@ -52,7 +52,13 @@ Our testing strategy was failure-mode driven — instead of testing methods or e
 
 ### Yuval
 
-1.
+1. get/data/{key} api
+2. wrote test_new_node_gets_state.py
+3. wrote test_primary_serves_gets_when_partitioned.py
+4. wrote test_put_replicates_to_backup.py
+5. wrote test_replicate_skips_dead_backup.py
+6. wrote test_view_ip_change.py
+
 
 ### Darlene
 
