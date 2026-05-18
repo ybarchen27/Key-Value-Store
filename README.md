@@ -54,6 +54,7 @@ Our testing strategy was failure-mode driven — instead of testing methods or e
 
 1. get/data/{key} api
 2. wrote tests testing for consistency and fault tolernece
+3. Did some bug fixes for helper functions like replicate_to_all and apply_view_changes
 
 
 ### Darlene
