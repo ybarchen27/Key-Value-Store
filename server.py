@@ -109,9 +109,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             else:
-                self.send_response(200) #return regular reponse
-                self.end_headers()
                 value = store[key]
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(value)))
+                self.end_headers()
                 self.wfile.write(value)
                 return
     
