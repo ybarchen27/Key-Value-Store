@@ -59,11 +59,20 @@ def validate_view(data):
 
     return new_view
 
-def sync_candidates(new_view):
-    return sorted(
-        [node for node in new_view if node["id"] != my_id],
-        key=lambda n: n["id"]
-    )
+def sync_candidates(old_view, new_view):
+    old_ids = {node["id"] for node in old_view}
+    survivor_peers = [
+        node for node in new_view
+        if node["id"] != my_id and node["id"] in old_ids
+    ]
+    if survivor_peers:
+        return sorted(survivor_peers, key=lambda n: n["id"])
+
+    new_primary = min(new_view, key=lambda n: n["id"]) if new_view else None
+    if new_primary is not None and new_primary["id"] != my_id:
+        return [new_primary]
+
+    return []
 
 def copy_store_from_peer(node):
     req = urllib.request.Request(
@@ -74,17 +83,18 @@ def copy_store_from_peer(node):
         payload = json.loads(resp.read().decode())
         return {k: v.encode() for k, v in payload.items()}
 
-def apply_view_change(new_view):
+def apply_view_change(new_view, old_view):
     global view, view_ready
 
     with state_lock:
-        needs_sync = not store and any(node["id"] != my_id for node in new_view)
+        candidates = sync_candidates(old_view, new_view)
+        needs_sync = bool(candidates)
         view_ready = False
 
     synced_store = None
     if needs_sync:
         while synced_store is None:
-            for node in sync_candidates(new_view):
+            for node in candidates:
                 try:
                     synced_store = copy_store_from_peer(node)
                     break
@@ -95,6 +105,7 @@ def apply_view_change(new_view):
 
     with state_lock:
         if synced_store is not None:
+            store.clear()
             store.update(synced_store)
         view = new_view
         view_ready = True
@@ -219,15 +230,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             with state_lock:
+                old_view = list(view)
                 old_ids = {node["id"] for node in view}
                 adds_node = any(node["id"] not in old_ids for node in new_view)
                 has_data = bool(store)
 
             if adds_node and has_data:
                 with write_lock:
-                    apply_view_change(new_view)
+                    apply_view_change(new_view, old_view)
             else:
-                apply_view_change(new_view)
+                apply_view_change(new_view, old_view)
 
             self.send_response(200) # just send a response
             self.end_headers()
