@@ -33,13 +33,16 @@ from .tests.asgn1.test_reponse_time import test_response_time
 
 #asgn3
 from .tests.asgn3.test_503_recovers_after_view_change import test_503_recovers_after_view_change
+from .tests.asgn3.test_healthy_view_change import test_healthy_view_change 
 from .tests.asgn3.test_new_node_gets_state import test_new_node_gets_state
+from .tests.asgn3.test_no_double_redirect import test_no_double_redirect
 from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
 from .tests.asgn3.test_primary_serves_gets_when_partitioned import test_primary_serves_gets_when_partitioned
 from .tests.asgn3.test_put_replicates_to_backup import test_put_replicates_to_backup
 from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_dead_backup
+from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
 from .tests.asgn3.test_view_ip_change import test_view_ip_change
 
 #utils
@@ -68,13 +71,16 @@ tests = [
     TestCase("test response time", test_response_time),
 
     TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
+    TestCase("test healthy view change", test_healthy_view_change),
     TestCase("test new node gets state", test_new_node_gets_state),
+    TestCase("test no double redirect", test_no_double_redirect),
     TestCase("test ping all nodes", test_ping_all_nodes),
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
     TestCase("test primary serves gets when partitioned", test_primary_serves_gets_when_partitioned),
     TestCase("test put replicates to backup", test_put_replicates_to_backup),
     TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
+    TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
     TestCase("test view ip change", test_view_ip_change),
 ]
 

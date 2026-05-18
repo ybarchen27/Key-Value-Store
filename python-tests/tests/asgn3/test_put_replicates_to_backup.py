@@ -5,11 +5,6 @@ from ...utils.util import Logger
 
 
 def test_put_replicates_to_backup(conductor: ClusterConductor, dir, log: Logger):
-    """
-    Verifies replication by writing to the primary, then crashing it and
-    promoting a backup. If replication worked the new primary must serve
-    the correct values immediately without a 404.
-    """
     with KVSTestFixture(conductor, dir, log, node_count=2) as fx:
         view = conductor.get_view()
         fx.broadcast_view(view)
