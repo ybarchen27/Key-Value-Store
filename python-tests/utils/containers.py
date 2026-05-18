@@ -389,9 +389,7 @@ class ClusterConductor:
                     run_cmd_bg(
                         [CONTAINER_ENGINE, "network", "disconnect", network, node.name],
                         verbose=True,
-                        error_prefix=f"failed to disconnect {node.name} from network {
-                            network
-                        }",
+                        error_prefix=f"failed to disconnect {node.name} from network {network}",
                     )
                     node.networks.remove(network)
 
@@ -526,11 +524,7 @@ class ClusterConductor:
         self.log(f"TOPOLOGY: group {self.group_id}")
         self.log("nodes:")
         for node in self.nodes:
-            self.log(
-                f"  {node.name}: {node.ip}:{node.port} <-> localhost:{
-                    node.external_port
-                }"
-            )
+            self.log(f"  {node.name}: {node.ip}:{node.port} <-> localhost:{node.external_port}")
 
         # now log the partitions and the nodes they contain
         partitions = {}

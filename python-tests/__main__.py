@@ -40,6 +40,10 @@ from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
 from .tests.asgn3.test_primary_serves_gets_when_partitioned import test_primary_serves_gets_when_partitioned
+from .tests.asgn3.test_put_view_endpoint import test_put_view_accepts_wrapped_view
+from .tests.asgn3.test_put_view_endpoint import test_put_view_installs_direct_view
+from .tests.asgn3.test_put_view_endpoint import test_put_view_rejects_malformed_body
+from .tests.asgn3.test_put_view_endpoint import test_put_view_updates_primary_after_view_change
 from .tests.asgn3.test_put_replicates_to_backup import test_put_replicates_to_backup
 from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_dead_backup
 from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
@@ -78,6 +82,10 @@ tests = [
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
     TestCase("test primary serves gets when partitioned", test_primary_serves_gets_when_partitioned),
+    TestCase("test PUT view installs direct view", test_put_view_installs_direct_view),
+    TestCase("test PUT view accepts wrapped view", test_put_view_accepts_wrapped_view),
+    TestCase("test PUT view rejects malformed body", test_put_view_rejects_malformed_body),
+    TestCase("test PUT view updates primary after view change", test_put_view_updates_primary_after_view_change),
     TestCase("test put replicates to backup", test_put_replicates_to_backup),
     TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
     TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
