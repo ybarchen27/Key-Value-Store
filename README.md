@@ -15,7 +15,7 @@ The primary handles all client reads and writes, defines the global write order,
 
 Backups reject direct client traffic. If the primary is reachable, the backup responds 307 with a `Location` header pointing at the primary, so the client retries against the right node. If `ping_node` shows the primary is unreachable, the backup responds 503 instead of 307 (sending the client to a dead node would just produce a hang). The spec does not enumerate 503, but it explicitly permits taking arbitrarily long under partition or crash; we chose 503 to surface the failure mode to the client rather than hang. Backups also accept replicated writes from the primary and serve `GET /internal/keys` to bring newly joining nodes up to speed.
 
-Unreachable backups are treated as crashed by the primary — any writes they missed are forgotten and the missing node re-syncs on the next view change via the pull-based `GET /internal/keys` path.
+Unreachable backups are treated as crashed by the primary. Any writes they missed are forgotten and the missing node re-syncs on the next view change via the pull-based `GET /internal/keys` path.
 
 ## 4. Your server's architecture (what directories/files do what)
 
@@ -29,9 +29,9 @@ Unreachable backups are treated as crashed by the primary — any writes they mi
 
 ## 5. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
-Our testing strategy was failure-mode driven — instead of testing methods or endpoints one by one, we listed out the ways the system could break and wrote one test per failure mode. Each test sets up a clean cluster, causes exactly one fault, and checks both the immediate response and the recovered state, so if a test fails we know which subsystem to look at. We tested at the HTTP level rather than unit-testing internal functions, since the spec is written in terms of status codes and response bodies, and the bugs we actually cared about (hanging requests, wrong redirects, lost replication state) only show up across node boundaries.
+Our testing strategy was failure-mode driven. Instead of testing methods or endpoints one by one, we listed out the ways the system could break and wrote one test per failure mode. Each test sets up a clean cluster, causes exactly one fault, and checks both the immediate response and the recovered state, so if a test fails we know which subsystem to look at. We tested at the HTTP level rather than unit-testing internal functions, since the spec is written in terms of status codes and response bodies, and the bugs we actually cared about (hanging requests, wrong redirects, lost replication state) only show up across node boundaries.
 
-We chose N = 3 seconds as the "timely response" bound, with a 5-second bound for view-change scenarios, and every fault test asserts a wall-clock bound (`elapsed < 3.0`, `elapsed < 5.0`) — a correctness-only test would still pass if `ping_node` hung forever, so the timing bounds are how we catch missing timeouts. `test_view_ip_change.py` specifically covers the spec's stricter requirement that rebroadcasting a view with only IP changes completes within N seconds regardless of topology.
+We chose N = 3 seconds as the "timely response" bound, with a 5-second bound for view-change scenarios, and every fault test asserts a wall-clock bound (`elapsed < 3.0`, `elapsed < 5.0`). A correctness-only test would still pass if `ping_node` hung forever, so the timing bounds are how we catch missing timeouts. `test_view_ip_change.py` specifically covers the spec's stricter requirement that rebroadcasting a view with only IP changes completes within N seconds regardless of topology.
 
 For coverage we tried to make sure every spec requirement had at least one test that would fail if you removed that requirement, and that every fault tool the conductor gives us (`crash_machine`, `partition_nodes`, `send_view`, `broadcast_view`) showed up in at least one test.
 
