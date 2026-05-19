@@ -62,9 +62,11 @@ For coverage we tried to make sure every spec requirement had at least one test 
 
 ### Darlene
 
-1. PUT `/view` endpoint so the server reads the JSON request body and saves the current replica view.
+1. PUT /view endpoint so the server reads the JSON request body and saves the current replica view.
 2. Added error handling for malformed view requests.
+3. Wrote tests for the /view endpoint, including malformed views and primary changes after a view update.
+4. Added locking around writes and shared state to preserve write ordering and reduce race conditions.
 
 ## 7. No more than one paragraph on how your group used LLMs to complete the assignment
 
-We prompted the LLM with our own interpretation of the spec and used it to help generate tests and debug failures. We reviewed everything before committing and caught several errors . For example, generated tests that asserted incorrect status codes, or helper code missing timeouts that would have caused hangs under partition. We did not use it to write the core server logic.
+We prompted the LLM with our own interpretation of the spec and used it to help generate tests and debug failures. We reviewed everything before committing and caught several errors . For example, generated tests that asserted incorrect status codes, or helper code missing timeouts that would have caused hangs under partition. We did not use it to write the core server logic or the README.
