@@ -1,11 +1,51 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-import json, os, urllib.request, time
+import json, os, urllib.request, time, hashlib
 store = {} # A global dictionary to store key-value pairs
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
 view = []
+shards = {}
+# Consistent hashing functions
+
+VIRTUAL_NODES = 100
+
+# Constructs a ring of a 100 shards and returns them via list of (token, shard_id)
+def _build_ring():
+    ring = []
+    for shard_id in shards:
+        for i in range(VIRTUAL_NODES):
+            token = hashlib.md5(f"{shard_id}:{i}".encode()).hexdigest()
+            ring.append((token, shard_id))
+    ring.sort()
+    return ring
+
+# Hashes a key and iterates it through the ring until it's shard_id is found
+def shard_for_key(key):
+    if not shards:
+        return None
+    ring = _build_ring()
+    key_hash = hashlib.md5(key.encode()).hexdigest()
+    for token, shard_id in ring:
+        if key_hash <= token:
+            return shard_id
+    return ring[0][1]  # wrap-around
+ 
+# helps the node find which shard it is in by seraching for it's id in shards
+def my_shard_id():
+    for shard_id, nodes in shards.items():
+        for node in nodes:
+            if node["id"] == my_id:
+                return shard_id
+    return None
+ 
+# given a shard return node with the samllest id which will be the primary
+def primary_of_shard(shard_id):
+    nodes = shards.get(shard_id, [])
+    if not nodes:
+        return None
+    return min(nodes, key=lambda n: n["id"])
 
 
 # Helper functions
@@ -99,6 +139,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(value)
                 return
+            
+            # So this whole code is if the ring consistents of mutiple shards make sure the node is in the correct shard
+            if shards:
+                responsible_shard = shard_for_key(key)
+                if responsible_shard != my_shard_id():
+                    # wrong shard: redirect node to the correct one
+                    ln = primary_of_shard(responsible_shard)
+                    if ln is None:
+                        self.send_response(500)
+                        self.end_headers()
+                        return
+                    if not ping_node(ln["address"]):
+                        self.send_response(503)
+                        self.end_headers()
+                        return
+                    self.send_response(307)
+                    self.send_header("Location", f"http://{ln['address']}{self.path}")
+                    self.end_headers()
+                    return
+
 
             if not is_primary(): #for strong consistency redirect to primary
                 redirect_to_primary(self)
