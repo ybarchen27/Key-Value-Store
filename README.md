@@ -94,6 +94,14 @@ When a client perform a PUT request, the server will merge all the vector clocks
 1. `test_put_data_value_can_be_read_after_stored()` - Send PUT a request with non Empty key and nonEmpty values and send a GET request with Non empty key and see if it returned the nonEmpty values.
 2. `test_put_data_updates_cookie_for_multiple_writes_same_client()` - A client write to server a, then the client will receive a cookie sent from server a with causal history of a. The same client send that cookie when writing to the server b, the b vector clock should include the causal history from server a
 
+### 'cookie_stress.py'
+
+1. `cookie_stress()` checks if the coockies adhears by the 4096 byte limit stated in specification
+
+### 'should_503_test.py'
+
+1. `should_503_test()` checks if casual dpependices are maintianed across mutliple writes
+
 ## Which group members did what
 
 ### Jackson
@@ -116,6 +124,7 @@ When a client perform a PUT request, the server will merge all the vector clocks
 1. vc_compare() function that compares two vector clocks vc1 and vc2 and compares each key in the vector if vc1 is less then vc2 return 'before' if vc2 is less then vc1 return 'after' if vc1 and vc2 are the same return 'equal' else return 'concurrent'
 2. implementation of GET /data/{key} updated to utilize 503 errors to check if convergence is violated and updated cookies.
 3. Implementation of tests of GET and the vc_compare()
+4. Implementation of the absorb function which takes a set of all keys the occured before a value is read ands adds them to a clients context
 
 ### Darlene
 
