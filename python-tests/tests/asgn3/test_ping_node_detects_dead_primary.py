@@ -26,14 +26,11 @@ def test_ping_node_detects_dead_primary(conductor: ClusterConductor, dir, log: L
         primary_client = fx.clients[0]
         backup_client = fx.clients[1]
 
-        # establish a value so GET has something to look for
         r = primary_client.put("k", "v0")
         assert r.status_code == 200, f"expected 200, got {r.status_code}"
 
-        # crash primary, and no broadcast of a new view
         conductor.crash_machine(0)
 
-        # PUT to backup: must 503 quickly, not hang, not 307
         start = time.time()
         r = backup_client.put("k", "v1")
         elapsed = time.time() - start
@@ -44,7 +41,6 @@ def test_ping_node_detects_dead_primary(conductor: ClusterConductor, dir, log: L
             f"307 means the backup didn't notice the primary was dead"
         )
 
-        # GET to backup: same expectation
         start = time.time()
         r = backup_client.get("k")
         elapsed = time.time() - start

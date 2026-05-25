@@ -1,12 +1,12 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-import json, os, urllib.request, time
+import json, os, urllib.request, time, threading
 store = {} # A global dictionary to store key-value pairs
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
 view = []
-
+write_lock = threading.Lock()
 
 # Helper functions
 # # it builds a http request object and doing the send operation, if no response send back within 2 sec, system will failed.
@@ -48,16 +48,22 @@ def replicate_to_all(key, value):
     body = value
     headers = {"Content-Type": "text/plain", "Content-Length": str(len(body))}
 
-    for node in view:
-        if node["id"] == my_id:
-            continue
+    pending = {n["id"] for n in view if n["id"] != my_id}
 
-        url = f"http://{node['address']}/internal/replicate/{key}"
-
-        try: #change fixed replicate all
-            send("PUT", url, body, headers)
-        except Exception:
-            pass
+    while pending:
+        pending &= {n["id"] for n in view}   # drop nodes no longer in the view
+        for node in list(view):
+            if node["id"] not in pending:
+                continue
+            url = f"http://{node['address']}/internal/replicate/{key}"
+            try:
+                resp = send("PUT", url, body, headers)
+                if resp.status == 200:
+                    pending.discard(node["id"])
+            except Exception:
+                pass
+        if pending:
+            time.sleep(0.1)
 
 # returns True if the node at address responds to a liveness check
 # within timeout seconds, False otherwise
@@ -133,22 +139,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            if not store: # new_sync
-                for node in view:
-                    if node["id"] == my_id:
-                        continue
-                    try:
-                        req = urllib.request.Request(
-                            f"http://{node['address']}/internal/keys",
-                            method="GET"
-                        )
-                        with urllib.request.urlopen(req, timeout=2) as resp:
-                            payload = json.loads(resp.read().decode())
-                            for k, v in payload.items():
-                                store[k] = v.encode()
-                        break
-                    except Exception:
-                        continue
+            ln = primary_node()
+            if ln is not None and ln["id"] != my_id:
+                try:
+                    req = urllib.request.Request(
+                        f"http://{ln['address']}/internal/keys",
+                        method="GET"
+                    )
+                    with urllib.request.urlopen(req, timeout=2) as resp:
+                        payload = json.loads(resp.read().decode())
+                    new_store = {k: v.encode() for k, v in payload.items()}
+                    store.clear()
+                    store.update(new_store)
+                except Exception:
+                    pass
 
             self.send_response(200) # just send a response
             self.end_headers()
@@ -168,8 +172,9 @@ class Handler(BaseHTTPRequestHandler):
                 redirect_to_primary(self)
                 return
 
-            replicate_to_all(key, value)
-            store[key] = value
+            with write_lock:
+                replicate_to_all(key, value)
+                store[key] = value
 
             self.send_response(200)
             self.end_headers()

@@ -33,21 +33,28 @@ from .tests.asgn1.test_reponse_time import test_response_time
 
 #asgn3
 from .tests.asgn3.test_503_recovers_after_view_change import test_503_recovers_after_view_change
+from .tests.asgn3.test_concurrent_conflict_resolution import test_concurrent_conflict_resolution
+from .tests.asgn3.test_get_put_after_isolating import test_get_put_after_isolating
 from .tests.asgn3.test_healthy_view_change import test_healthy_view_change 
+from .tests.asgn3.test_kill_node_data_survives import test_kill_node_data_survives
 from .tests.asgn3.test_new_node_gets_state import test_new_node_gets_state
 from .tests.asgn3.test_no_double_redirect import test_no_double_redirect
+from .tests.asgn3.test_nonempty_rejoin_syncs import test_nonempty_rejoin_syncs
 from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
 from .tests.asgn3.test_primary_serves_gets_when_partitioned import test_primary_serves_gets_when_partitioned
+from .tests.asgn3.test_put_replicates_to_backup import test_put_replicates_to_backup
 from .tests.asgn3.test_put_view_endpoint import test_put_view_accepts_wrapped_view
 from .tests.asgn3.test_put_view_endpoint import test_put_view_installs_direct_view
 from .tests.asgn3.test_put_view_endpoint import test_put_view_rejects_malformed_body
 from .tests.asgn3.test_put_view_endpoint import test_put_view_updates_primary_after_view_change
-from .tests.asgn3.test_put_replicates_to_backup import test_put_replicates_to_backup
-from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_dead_backup
+from .tests.asgn3.test_replicate_blocks_until_view_change import test_replicate_blocks_until_view_change
+from .tests.asgn3.test_sequential_write_rejection import test_sequential_write_rejection
 from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
+from .tests.asgn3.test_stress import test_stress
 from .tests.asgn3.test_view_ip_change import test_view_ip_change
+
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -75,9 +82,13 @@ tests = [
     TestCase("test response time", test_response_time),
 
     TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
+    TestCase("test concurrent conflict resolution", test_concurrent_conflict_resolution),
+    TestCase("test get put after isolating", test_get_put_after_isolating),
     TestCase("test healthy view change", test_healthy_view_change),
+    TestCase("test kill node data survives", test_kill_node_data_survives),
     TestCase("test new node gets state", test_new_node_gets_state),
     TestCase("test no double redirect", test_no_double_redirect),
+    TestCase("test_nonempty_rejoin_syncs", test_nonempty_rejoin_syncs),
     TestCase("test ping all nodes", test_ping_all_nodes),
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
@@ -87,8 +98,10 @@ tests = [
     TestCase("test PUT view rejects malformed body", test_put_view_rejects_malformed_body),
     TestCase("test PUT view updates primary after view change", test_put_view_updates_primary_after_view_change),
     TestCase("test put replicates to backup", test_put_replicates_to_backup),
-    TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
+    TestCase("test replicate blocks until view change", test_replicate_blocks_until_view_change),
+    TestCase("test sequential write rejection", test_sequential_write_rejection),
     TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
+    TestCase("test stress", test_stress),
     TestCase("test view ip change", test_view_ip_change),
 ]
 
