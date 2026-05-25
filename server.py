@@ -152,6 +152,11 @@ def merge_context_entry(context, key, entry):
     if existing is None or entry_total_order_compare(incoming, existing) > 0:
         context[key] = incoming
 
+def absorb(context, key, entry):
+    merge_context_entry(context, key, {"vc": entry.get("vc", {}), "node": entry.get("node", 0)})
+    for dep_key, dep_entry in entry.get("deps", {}).items():
+        merge_context_entry(context, dep_key, dep_entry)
+
 def expand_context(context):
     expanded = {}
     for key, entry in context.items():
@@ -268,17 +273,6 @@ def make_cookie(context):
             "vc": vc_dict,
             "node": node_value
         }
-        deps = {}
-        for dep_key, dep_val in val.get("deps", {}).items():
-            dep_vc = {}
-            for dep_node, dep_count in normalize_vc(dep_val.get("vc", {})).items():
-                dep_vc[str(int(dep_node))] = int(dep_count)
-            deps[dep_key] = {
-                "vc": dep_vc,
-                "node": int(dep_val.get("node", 0)),
-            }
-        if deps:
-            serializable[key]["deps"] = deps
     # cite: https://docs.python.org/3/library/json.html
     # it compact the cookies and encode it to bytes format
     raw = json.dumps(serializable, separators=(",", ":")).encode("utf-8")
@@ -431,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
         
             # update cookie with the new value stored under the key
-            client_context[key] = entry_metadata(stored_entry)
+            absorb(client_context, key, stored_entry)
             self.send_response(200)
             self.send_header("Set-Cookie", make_cookie(client_context))
             self.end_headers()
@@ -519,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
                 dirty_keys[key] = time.time()
                 sync_event.set()
                 # update the client's context for the key
-                client_context[key] = entry_metadata(winner)
+                merge_context_entry(client_context, key, {"vc": winner["vc"], "node": winner["node"]})
             # send the updated cookie back to the client
             self.send_response(200)
             self.send_header("Set-Cookie", make_cookie(client_context))

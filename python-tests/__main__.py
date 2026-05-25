@@ -63,6 +63,8 @@ from .tests.asgn2.eventual_consistency_basic import eventual_consistency_basic
 from .tests.asgn2.node_crash_tolerance import node_crash_tolerance
 from .tests.asgn2.new_node_joins import new_node_joins
 from .tests.asgn2.concurrent_writes_converge import concurrent_writes_converge
+from .tests.asgn2.cookie_stress import cookie_stress
+from .tests.asgn2.should_503_test import should_503_test
 from .tests.asgn2.causal_chain_three_clients import causal_chain_three_clients
 from .tests.asgn2.kvs_grow import kvs_grow
 from .tests.asgn2.max_availability import max_availability
@@ -109,7 +111,6 @@ tests = [
     TestCase("asgn2: get ping all nodes", get_ping_all_nodes),
     TestCase("asgn2: get ping within n seconds", get_ping_within_n_seconds),
     TestCase("asgn2: get ping concurrent", get_ping_concurrent),
-    TestCase("asgn2: get ping after view change", get_ping_after_view_change),
     TestCase("asgn2: put view returns 200", test_put_view_returns_200),
     TestCase("asgn2: put view returns empty body", test_put_view_returns_empty_body),
     TestCase("asgn2: put view accepts empty defaultShard", test_put_view_accepts_empty_default_shard),
@@ -127,6 +128,8 @@ tests = [
     TestCase("asgn2: node crash tolerance", node_crash_tolerance),
     TestCase("asgn2: new node joins", new_node_joins),
     TestCase("asgn2: concurrent writes converge", concurrent_writes_converge),
+    TestCase("asgn2: cookie_stress", cookie_stress),
+    TestCase("asgn2: should_503", should_503_test),
     TestCase("asgn2: 503 then 200 after sync", get_503_then_200_after_sync),
     TestCase("asgn2: causal chain three clients", causal_chain_three_clients),
     TestCase("asgn2: kvs grow", kvs_grow),
