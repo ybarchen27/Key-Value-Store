@@ -118,10 +118,20 @@ def ping_node(address, timeout = 0.3):
         return False
 
 class Handler(BaseHTTPRequestHandler):
+
+    def drain_body(self):
+        #read amount of bytes the request body is
+        length = int(self.headers.get("Content-Length", 0))
+        #if there is a body, read it off the socket and then throw it away
+        if length:
+            self.rfile.read(length)
+
     
     def do_GET(self):
         if self.path == "/ping": #if messge is empty
+            self.drain_body()
             self.send_response(200) # just send a response
+            self.send_header("Content-Length", "0") #tells client specifically that body is zero bytes
             self.end_headers()
             return
         elif self.path == "/internal/keys": #new internal keys
