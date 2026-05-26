@@ -12,7 +12,8 @@ def test_view_accepts_arbitrary_shard_names(conductor: ClusterConductor, dir, lo
         node = full["defaultShard"][0]
 
         view = {"alpha": [node]}
-        r = fx.send_view(0, view)
+        c = fx.clients[0]
+        r = requests.put(f"{c.base_url}/view", json=view, timeout=10)
         assert r.status_code == 200, (
             f"expected 200 for a spec-format view with a non-defaultShard name, "
             f"got {r.status_code} (server likely hardcodes data['defaultShard'])"
@@ -20,7 +21,6 @@ def test_view_accepts_arbitrary_shard_names(conductor: ClusterConductor, dir, lo
         assert r.text == "", f"expected empty body, got '{r.text}'"
         time.sleep(1)
 
-        c = fx.clients[0]
         r = requests.put(
             f"{c.base_url}/data/k",
             data="v",

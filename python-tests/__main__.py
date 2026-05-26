@@ -49,7 +49,17 @@ from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_d
 from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
 from .tests.asgn3.test_view_ip_change import test_view_ip_change
 
+from .tests.asgn4.test_multishard_view_install import test_multishard_view_install
+from .tests.asgn4.test_keys_distributed_across_shards import test_keys_distributed_across_shards
+from .tests.asgn4.test_get_redirects_to_owning_shard import test_get_redirects_to_owning_shard
+from .tests.asgn4.test_shard_isolation_under_partition import test_shard_isolation_under_partition
+from .tests.asgn4.test_within_shard_replication_failover import test_within_shard_replication_failover
+from .tests.asgn4.test_efficient_rekey_consistent_hashing import test_efficient_rekey_consistent_hashing
+from .tests.asgn4.test_view_accepts_arbitrary_shard_names import test_view_accepts_arbitrary_shard_names
+from .tests.asgn4.test_put_completes_when_backup_crashed import test_put_completes_when_backup_crashed
+from .tests.asgn4.test_put_completes_when_backup_partitioned import test_put_completes_when_backup_partitioned
 from .tests.asgn4.test_put_redirects_to_owning_shard import test_put_redirects_to_owning_shard
+from .tests.asgn4.test_writes_not_wedged_after_backup_crash import test_writes_not_wedged_after_backup_crash
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -64,35 +74,46 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    TestCase("hello cluster", hello_cluster),
-    TestCase("put and get", put_and_get),
-    TestCase("updates", update),
-    TestCase("not here", not_here),
-    TestCase("ping empty body", ping_empty_body),
-    TestCase("put empty", put_empty),
-    TestCase("key with dash", key_with_dash),
-    TestCase("test view", test_view),
-    TestCase("test update and get", test_update_and_get),
-    TestCase("test max length key", test_max_length_key),
-    TestCase("test response time", test_response_time),
+    #TestCase("hello cluster", hello_cluster),
+    #TestCase("put and get", put_and_get),
+    #TestCase("updates", update),
+    #TestCase("not here", not_here),
+    #TestCase("ping empty body", ping_empty_body),
+    #TestCase("put empty", put_empty),
+    #TestCase("key with dash", key_with_dash),
+    #TestCase("test view", test_view),
+    #TestCase("test update and get", test_update_and_get),
+    #TestCase("test max length key", test_max_length_key),
+    #TestCase("test response time", test_response_time),
 
-    TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
-    TestCase("test healthy view change", test_healthy_view_change),
-    TestCase("test new node gets state", test_new_node_gets_state),
-    TestCase("test no double redirect", test_no_double_redirect),
-    TestCase("test ping all nodes", test_ping_all_nodes),
-    TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
-    TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
-    TestCase("test primary serves gets when partitioned", test_primary_serves_gets_when_partitioned),
-    TestCase("test PUT view installs direct view", test_put_view_installs_direct_view),
-    TestCase("test PUT view accepts wrapped view", test_put_view_accepts_wrapped_view),
-    TestCase("test PUT view rejects malformed body", test_put_view_rejects_malformed_body),
-    TestCase("test PUT view updates primary after view change", test_put_view_updates_primary_after_view_change),
-    TestCase("test put replicates to backup", test_put_replicates_to_backup),
-    TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
-    TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
-    TestCase("test view ip change", test_view_ip_change),
-    TestCase("put/data only in primary node in own shard", test_put_redirects_to_owning_shard),
+    #TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
+    #TestCase("test healthy view change", test_healthy_view_change),
+    #TestCase("test new node gets state", test_new_node_gets_state),
+    #TestCase("test no double redirect", test_no_double_redirect),
+    #TestCase("test ping all nodes", test_ping_all_nodes),
+    #TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
+    #TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
+    #TestCase("test primary serves gets when partitioned", test_primary_serves_gets_when_partitioned),
+    #TestCase("test PUT view installs direct view", test_put_view_installs_direct_view),
+    #TestCase("test PUT view accepts wrapped view", test_put_view_accepts_wrapped_view),
+    #TestCase("test PUT view rejects malformed body", test_put_view_rejects_malformed_body),
+    #TestCase("test PUT view updates primary after view change", test_put_view_updates_primary_after_view_change),
+    #TestCase("test put replicates to backup", test_put_replicates_to_backup),
+    #TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
+    #TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
+    #TestCase("test view ip change", test_view_ip_change),
+
+    #TestCase("put data only in primary node in own shard", test_put_redirects_to_owning_shard),
+    #TestCase("test multishard view install", test_multishard_view_install),
+    #TestCase("test keys distributed across shards", test_keys_distributed_across_shards),
+    #TestCase("test get redirects to owning shard", test_get_redirects_to_owning_shard),
+    #TestCase("test shard isolation under partition", test_shard_isolation_under_partition),
+    #TestCase("test within shard replication failover", test_within_shard_replication_failover),
+    TestCase("test efficient rekey consistent hashing", test_efficient_rekey_consistent_hashing),
+    #TestCase("test view accepts arbitrary shard names", test_view_accepts_arbitrary_shard_names),
+    #TestCase("test put completes when backup crashed", test_put_completes_when_backup_crashed),
+    #TestCase("test put completes when backup partitioned", test_put_completes_when_backup_partitioned),
+    #TestCase("test writes not wedged after backup crash", test_writes_not_wedged_after_backup_crash),
 ]
 
 

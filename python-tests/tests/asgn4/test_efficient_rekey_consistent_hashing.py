@@ -27,10 +27,10 @@ def _routed_put(fx, primary_ids, key, value):
     return None, last
 
 
-def _node_keys(conductor, node_id):
+def _node_keys(fx, node_id):
 
-    ep = conductor.node_external_endpoint(node_id)
-    r = requests.get(f"{ep}/internal/keys", timeout=5)
+    base = fx.clients[node_id].base_url
+    r = requests.get(f"{base}/internal/keys", timeout=5)
     if r.status_code != 200:
         return set()
     return set(json.loads(r.text).keys())
@@ -49,7 +49,9 @@ def test_efficient_rekey_consistent_hashing(conductor: ClusterConductor, dir, lo
             "s3": [by_id[3]],
         }
         for i in range(4):
-            assert fx.send_view(i, before_view).status_code == 200, f"node {i} /view failed"
+            rv = fx.clients[i].send_view(before_view)
+            assert rv is not None, f"send_view returned None for node {i} (before view)"
+            assert rv.status_code == 200, f"node {i} /view failed: {rv.status_code}"
         time.sleep(1)
 
         primaries_before = _shard_primary_ids(before_view)
@@ -63,7 +65,7 @@ def test_efficient_rekey_consistent_hashing(conductor: ClusterConductor, dir, lo
 
         before_loc = {}
         for node_id in range(4):
-            for k in _node_keys(conductor, node_id):
+            for k in _node_keys(fx, node_id):
                 before_loc[k] = node_id
         stored = len(before_loc)
         assert stored == n_keys, (
@@ -74,12 +76,12 @@ def test_efficient_rekey_consistent_hashing(conductor: ClusterConductor, dir, lo
         after_view = dict(before_view)
         after_view["s4"] = [by_id[4]]
         for i in range(5):
-            assert fx.send_view(i, after_view).status_code == 200, (
-                f"node {i} /view (after) failed"
-            )
+            rv = fx.clients[i].send_view(after_view)
+            assert rv is not None, f"send_view returned None for node {i} (after view)"
+            assert rv.status_code == 200, f"node {i} /view (after) failed: {rv.status_code}"
         time.sleep(2)
 
-        after_by_node = {nid: _node_keys(conductor, nid) for nid in range(5)}
+        after_by_node = {nid: _node_keys(fx, nid) for nid in range(5)}
 
         moved = 0
         for k, old_node in before_loc.items():

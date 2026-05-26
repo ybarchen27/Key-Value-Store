@@ -37,7 +37,7 @@ def test_within_shard_replication_failover(conductor: ClusterConductor, dir, log
             "shardB": [by_id[2]],
         }
         for i in range(3):
-            assert fx.send_view(i, view).status_code == 200, f"node {i} /view failed"
+            assert fx.clients[i].send_view(view).status_code == 200, f"node {i} /view failed"
         time.sleep(1)
 
         sid_primary = _shard_primary_ids(view)

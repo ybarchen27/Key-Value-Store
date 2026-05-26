@@ -195,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
     
     def do_PUT(self):
-        global view
+        global view, shards
         if self.path == "/view": #if messge is empty
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -205,7 +205,12 @@ class Handler(BaseHTTPRequestHandler):
                 if "view" in data:
                     data = data["view"]
 
-                view = data["defaultShard"]
+                shards = data
+                view = []
+                for nodes in shards.values():
+                    if any(n["id"] == my_id for n in nodes):
+                        view = nodes
+                        break
             except Exception:
                 self.send_response(400)
                 self.end_headers()
@@ -236,6 +241,7 @@ class Handler(BaseHTTPRequestHandler):
             
             # return 500 when the shard was empty
             if not shards:
+                store[key] = value
                 self.send_response(500)
                 self.end_headers()
                 return
@@ -249,6 +255,14 @@ class Handler(BaseHTTPRequestHandler):
             # check if the server belong to the shard that responsible for this key
             if my_shard_id() != target_shard:
                 p = primary_of_shard(target_shard)
+                if p is None:
+                    self.send_response(500)
+                    self.end_headers()
+                    return
+                if not ping_node(p["address"]):
+                    self.send_response(503)
+                    self.end_headers()
+                    return
                 self.send_response(307)
                 self.send_header("Location", f"http://{p['address']}{self.path}")
                 self.end_headers()
@@ -261,10 +275,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             if p["id"] != my_id:
+                if not ping_node(p["address"]):
+                    self.send_response(503)
+                    self.end_headers()
+                    return
                 self.send_response(307)
                 self.send_header("Location", f"http://{p['address']}{self.path}")
                 self.end_headers()
                 return
+            
             with write_lock:
                 members = shards[target_shard]
                 pending = {n["id"] for n in members if n["id"] != my_id}
@@ -277,6 +296,9 @@ class Handler(BaseHTTPRequestHandler):
                 while pending:
                     for node in list(members):
                         if node["id"] not in pending:
+                            continue
+                        if not ping_node(node["address"]):
+                            pending.discard(node["id"])
                             continue
 
                         try:

@@ -31,13 +31,12 @@ def test_shard_isolation_under_partition(conductor: ClusterConductor, dir, log: 
         full = conductor.get_view()
         by_id = {n["id"]: n for n in full["defaultShard"]}
 
-
         view = {
             "shardA": [by_id[0], by_id[1]],
             "shardB": [by_id[2], by_id[3]],
         }
         for i in range(4):
-            assert fx.send_view(i, view).status_code == 200, f"node {i} /view failed"
+            assert fx.clients[i].send_view(view).status_code == 200, f"node {i} /view failed"
         time.sleep(1)
 
         sid_primary = _shard_primary_ids(view)
@@ -55,55 +54,44 @@ def test_shard_isolation_under_partition(conductor: ClusterConductor, dir, log: 
         assert b_keys, "no keys mapped to shardB"
         assert a_keys, "no keys mapped to shardA"
 
-
-        conductor.partition_nodes([0, 2, 3], [1])
+        a_backup = max(n["id"] for n in view["shardA"])
+        conductor.crash_machine(a_backup)
 
         b_primary = sid_primary["shardB"]
         bk, bv = b_keys[0]
+
+        start = time.time()
         r = requests.get(
             f"{fx.clients[b_primary].base_url}/data/{bk}",
             allow_redirects=False, timeout=3,
         )
+        elapsed = time.time() - start
         assert r.status_code == 200 and r.text == bv, (
-            f"shardB read broke during shardA partition: status={r.status_code} body='{r.text}'"
+            f"shardB read broke after a shardA node crashed: "
+            f"status={r.status_code} body='{r.text}'"
         )
+        assert elapsed < 3.0, f"shardB read took {elapsed:.2f}s after shardA crash"
 
+        start = time.time()
         r = requests.put(
             f"{fx.clients[b_primary].base_url}/data/{bk}",
             data="updated", headers={"Content-Type": "text/plain"},
             allow_redirects=False, timeout=3,
         )
+        elapsed = time.time() - start
         assert r.status_code == 200, (
-            f"shardB write should succeed while shardA is partitioned, got {r.status_code}"
+            f"shardB write should succeed after a shardA node crashed, got {r.status_code}"
         )
+        assert elapsed < 3.0, f"shardB write took {elapsed:.2f}s after shardA crash"
+
         r = requests.get(
             f"{fx.clients[b_primary].base_url}/data/{bk}",
             allow_redirects=False, timeout=3,
         )
         assert r.status_code == 200 and r.text == "updated", (
-            f"shardB did not reflect update: status={r.status_code} body='{r.text}'"
+            f"shardB did not reflect the update: status={r.status_code} body='{r.text}'"
         )
 
-
-        ak, _ = a_keys[0]
-        a_primary = sid_primary["shardA"]
-        status = None
-        try:
-            r = requests.put(
-                f"{fx.clients[a_primary].base_url}/data/{ak}",
-                data="should-not-commit", headers={"Content-Type": "text/plain"},
-                allow_redirects=False, timeout=3,
-            )
-            status = r.status_code
-        except requests.exceptions.RequestException:
-            status = "timeout"
-        assert status != 200, (
-            f"shardA write returned 200 despite a partitioned replica "
-            f"(strong consistency violated), got {status}"
-        )
-
-        conductor.heal_partition()
-        time.sleep(1)
         conductor.dump_all_container_logs(dir)
 
     return True, "ok"

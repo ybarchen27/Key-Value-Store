@@ -43,7 +43,7 @@ def test_put_replicates_only_inside_owning_shard(
         }
 
         for i in range(4):
-            assert fx.send_view(i, view).status_code == 200
+            assert fx.clients[i].send_view(view).status_code == 200
 
         time.sleep(1)
 

@@ -50,7 +50,7 @@ def test_multishard_view_install(conductor: ClusterConductor, dir, log: Logger):
             "shardB": [by_id[1]],
         }
         for i in range(2):
-            r = fx.send_view(i, view)
+            r = fx.clients[i].send_view(view)
             assert r.status_code == 200, f"node {i}: PUT /view got {r.status_code}"
             assert r.text == "", f"node {i}: expected empty body, got '{r.text}'"
         time.sleep(1)

@@ -51,7 +51,7 @@ def test_keys_distributed_across_shards(conductor: ClusterConductor, dir, log: L
             "shardC": [by_id[2]],
         }
         for i in range(3):
-            assert fx.send_view(i, view).status_code == 200, f"node {i} /view failed"
+            assert fx.clients[i].send_view(view).status_code == 200, f"node {i} /view failed"
         time.sleep(1)
 
         primaries = _shard_primary_ids(view)
