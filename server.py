@@ -223,19 +223,63 @@ class Handler(BaseHTTPRequestHandler):
             key = self.path[len("/data/"):]
             length = int(self.headers.get("Content-Length", 0))
             value = self.rfile.read(length)
-            # if the node has no view, return 200
-            if not view:
-                store[key] = value
-                self.send_response(200)
+            
+            # return 500 when the shard was empty
+            if not shards:
+                self.send_response(500)
                 self.end_headers()
                 return
-            # Check if the node is primary, if not redirect it to the primary node for the write
-            if not is_primary():
-                redirect_to_primary(self)
+            # use consistent hashing to determine which shard own the keys
+            target_shard = shard_for_key(key)
+            # if no shard found or target shard exist but no replicas nodes, return 500
+            if target_shard is None or not shards.get(target_shard):
+                self.send_response(500)
+                self.end_headers()
+                return
+            # check if the server belong to the shard that responsible for this key
+            if my_shard_id() != target_shard:
+                p = primary_of_shard(target_shard)
+                self.send_response(307)
+                self.send_header("Location", f"http://{p['address']}{self.path}")
+                self.end_headers()
+                return
+            # the server belong to this shard, and check if it belong to the primary replica, if not redirect
+            p = primary_of_shard(target_shard)
+            if p is None:
+                self.send_response(500)
+                self.end_headers()
                 return
 
+            if p["id"] != my_id:
+                self.send_response(307)
+                self.send_header("Location", f"http://{p['address']}{self.path}")
+                self.end_headers()
+                return
             with write_lock:
-                replicate_to_all(key, value)
+                members = shards[target_shard]
+                pending = {n["id"] for n in members if n["id"] != my_id}
+
+                headers = {
+                    "Content-Type": "text/plain",
+                    "Content-Length": str(len(value))
+                }
+
+                while pending:
+                    for node in list(members):
+                        if node["id"] not in pending:
+                            continue
+
+                        try:
+                            url = f"http://{node['address']}/internal/replicate/{key}"
+                            resp = send("PUT", url, value, headers)
+                            if resp.status == 200:
+                                pending.discard(node["id"])
+                        except Exception:
+                            pass
+
+                    if pending:
+                        time.sleep(0.1)
+
                 store[key] = value
 
             self.send_response(200)
