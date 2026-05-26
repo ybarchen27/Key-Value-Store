@@ -1,6 +1,7 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import json, os, urllib.request, time, threading
+import hashlib
 store = {} # A global dictionary to store key-value pairs
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
@@ -74,6 +75,61 @@ def ping_node(address, timeout = 0.3):
             return response.status == 200
     except Exception:
         return False
+    
+shards = {}        # shard_id -> list of nodes
+my_shard = None
+VIRTUAL_NODES = 60
+
+# hash function that maps key and virtual nodes into numeric format for the hash ring
+def hash_int(s):
+    return int(hashlib.sha256(s.encode()).hexdigest(), 16)
+
+def shard_for_key(key):
+    if not shards:
+        return None
+
+    best = None
+    for shard_id in shards:
+        for i in range(VIRTUAL_NODES):
+            # hash the virtual node
+            h = hash_int(f"{shard_id}:{i}")
+            # we want to choose the shared that are clockwise after the key and its virtual node has smallest hash value
+            if best is None or h >= hash_int(key) and h < best[0]:
+                best = (h, shard_id)
+    # shared virtual node was available, return the shard_id
+    if best is not None:
+        return best[1]
+
+    smallest_hash = None
+    smallest_shard = None
+    # if there are no clockwise shard after the key, we just pick the smallest shrard in the ring and return it
+    for sid in shards:
+        for i in range(VIRTUAL_NODES):
+            vnode_name = f"{sid}:{i}"
+            vnode_hash = hash_int(vnode_name)
+            if smallest_hash is None or vnode_hash < smallest_hash:
+                smallest_hash = vnode_hash
+                smallest_shard = sid
+    return smallest_shard
+# def local_view():
+#     if my_shard is None:
+#         return []
+#     return shards.get(my_shard, [])
+
+# It chooses the replicas that has smallest id as primary replica
+def primary_node_for(shard_id):
+    members = shards.get(shard_id, [])
+    if not members:
+        return None
+    return min(members, key=lambda n: n["id"])
+# it check if the server id belong to the specific shard
+def am_in_shard(shard_id):
+    return any(n["id"] == my_id for n in shards.get(shard_id, []))
+
+# it check if the server is the primary replica of for this specific shard
+def is_primary_for(shard_id):
+    p = primary_node_for(shard_id)
+    return p is not None and p["id"] == my_id
 
 class Handler(BaseHTTPRequestHandler):
     
@@ -157,23 +213,63 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200) # just send a response
             self.end_headers()
             return
-        elif self.path.startswith("/data/"): #if messege contains data
+        elif self.path.startswith("/data/"):
             key = self.path[len("/data/"):]
             length = int(self.headers.get("Content-Length", 0))
             value = self.rfile.read(length)
-            # if the node has no view, return 200
-            if not view:
-                store[key] = value
-                self.send_response(200)
+            
+            # return 500 when the shard was empty
+            if not shards:
+                self.send_response(500)
                 self.end_headers()
                 return
-            # Check if the node is primary, if not redirect it to the primary node for the write
-            if not is_primary():
-                redirect_to_primary(self)
+            # use consistent hashing to determine which shard own the keys
+            target_shard = shard_for_key(key)
+            # if no shard found or target shard exist but no replicas nodes, return 500
+            if target_shard is None or not shards.get(target_shard):
+                self.send_response(500)
+                self.end_headers()
+                return
+            # check if the server belong to the shard that responsible for this key
+            if not am_in_shard(target_shard):
+                p = primary_node_for(target_shard)
+                self.send_response(307)
+                self.send_header("Location", f"http://{p['address']}{self.path}")
+                self.end_headers()
+                return
+            # the server belong to this shard, and check if it belong to the primary replica, if not redirect
+            if not is_primary_for(target_shard):
+                p = primary_node_for(target_shard)
+                self.send_response(307)
+                self.send_header("Location", f"http://{p['address']}{self.path}")
+                self.end_headers()
                 return
 
             with write_lock:
-                replicate_to_all(key, value)
+                members = shards[target_shard]
+                pending = {n["id"] for n in members if n["id"] != my_id}
+
+                headers = {
+                    "Content-Type": "text/plain",
+                    "Content-Length": str(len(value))
+                }
+
+                while pending:
+                    for node in list(members):
+                        if node["id"] not in pending:
+                            continue
+
+                        try:
+                            url = f"http://{node['address']}/internal/replicate/{key}"
+                            resp = send("PUT", url, value, headers)
+                            if resp.status == 200:
+                                pending.discard(node["id"])
+                        except Exception:
+                            pass
+
+                    if pending:
+                        time.sleep(0.1)
+
                 store[key] = value
 
             self.send_response(200)
