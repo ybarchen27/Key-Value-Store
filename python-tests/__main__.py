@@ -49,6 +49,8 @@ from .tests.asgn3.test_replicate_skips_dead_backup import test_replicate_skips_d
 from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
 from .tests.asgn3.test_view_ip_change import test_view_ip_change
 
+from .tests.asgn4.test_put_redirects_to_owning_shard import test_put_redirects_to_owning_shard
+
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
 from .utils.test_case import TestCase
@@ -90,6 +92,7 @@ tests = [
     TestCase("test replicate skips dead backup", test_replicate_skips_dead_backup),
     TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
     TestCase("test view ip change", test_view_ip_change),
+    TestCase("put/data only in primary node in own shard", test_put_redirects_to_owning_shard),
 ]
 
 
