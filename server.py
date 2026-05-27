@@ -13,6 +13,24 @@ shards = {}
 
 VIRTUAL_NODES = 100
 
+# send key-value pair to the primary node of another shard when a new shard joins
+def send_key_to_primary(shard_id, key, value):
+    p = primary_of_shard(shard_id)
+    if p is None:
+        return False
+
+    headers = {
+        "Content-Type": "text/plain",
+        "Content-Length": str(len(value))
+    }
+
+    try:
+        url = f"http://{p['address']}/internal/replicate/{key}"
+        resp = send("PUT", url, value, headers)
+        return resp.status == 200
+    except Exception:
+        return False
+
 # Constructs a ring of a 100 shards and returns them via list of (token, shard_id)
 def _build_ring():
     ring = []
@@ -227,6 +245,20 @@ class Handler(BaseHTTPRequestHandler):
                     if any(n["id"] == my_id for n in nodes):
                         view = nodes
                         break
+                # remove the keys that no longer belong to this shard.
+                keys_to_delete = []
+
+                for key, value in list(store.items()):
+                    owner_shard = shard_for_key(key)
+                    my_sid = my_shard_id()
+
+                    if owner_shard != my_sid:
+                        ok = send_key_to_primary(owner_shard, key, value)
+                        if ok:
+                            keys_to_delete.append(key)
+
+                for key in keys_to_delete:
+                    del store[key]
             except Exception:
                 self.send_response(400)
                 self.end_headers()
