@@ -42,8 +42,8 @@ Our testing strategy was failure-mode driven — instead of testing methods or e
 ### Amisha
 
 1. get /ping api
-2. ping_node() - helper function that sends a single liveness check to a peer node and returns True
-   if it responds 200 within the timeout, False otherwise
+2. drain_body() - helper function that reads and discards any request body bytes off the socket;
+   prevents leftover bytes from corrupting the next request on a reused connection
 3. Wrote tests for get /ping and ping_node()
 
 ### Yuval
@@ -51,7 +51,6 @@ Our testing strategy was failure-mode driven — instead of testing methods or e
 1. get/data/{key} api
 2. wrote tests testing for consistency and fault tolernece
 3. Did some bug fixes for helper functions like replicate_to_all and apply_view_changes
-
 
 ### Darlene
 
