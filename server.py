@@ -2,6 +2,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import json, os, urllib.request, time, hashlib, threading
 store = {} # A global dictionary to store key-value pairs
+all_known_store = {}
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
@@ -47,6 +48,14 @@ def primary_of_shard(shard_id):
     if not nodes:
         return None
     return min(nodes, key=lambda n: n["id"])
+
+def nodes_from_shards(*shard_maps):
+    nodes_by_id = {}
+    for shard_map in shard_maps:
+        for nodes in shard_map.values():
+            for node in nodes:
+                nodes_by_id[node["id"]] = node
+    return list(nodes_by_id.values())
 
 
 # Helper functions
@@ -135,7 +144,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         elif self.path == "/internal/keys": #new internal keys
-            body = json.dumps({k: v.decode() for k, v in store.items()}).encode()
+            migration_keys = dict(all_known_store)
+            migration_keys.update(store)
+            body = json.dumps({k: v.decode() for k, v in migration_keys.items()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -205,6 +216,11 @@ class Handler(BaseHTTPRequestHandler):
                 if "view" in data:
                     data = data["view"]
 
+                old_shards = {
+                    shard_id: [node.copy() for node in nodes]
+                    for shard_id, nodes in shards.items()
+                }
+
                 shards = data
                 view = []
                 for nodes in shards.values():
@@ -216,20 +232,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            ln = primary_node()
-            if ln is not None and ln["id"] != my_id:
+            collected_store = dict(all_known_store)
+            collected_store.update(store)
+            for node in nodes_from_shards(old_shards, shards):
+                if node["id"] == my_id:
+                    continue
                 try:
                     req = urllib.request.Request(
-                        f"http://{ln['address']}/internal/keys",
+                        f"http://{node['address']}/internal/keys",
                         method="GET"
                     )
                     with urllib.request.urlopen(req, timeout=2) as resp:
                         payload = json.loads(resp.read().decode())
-                    new_store = {k: v.encode() for k, v in payload.items()}
-                    store.clear()
-                    store.update(new_store)
+                    collected_store.update({k: v.encode() for k, v in payload.items()})
                 except Exception:
                     pass
+
+            all_known_store.clear()
+            all_known_store.update(collected_store)
+
+            current_shard = my_shard_id()
+            filtered_store = {}
+            if current_shard is not None:
+                for key, value in collected_store.items():
+                    if shard_for_key(key) == current_shard:
+                        filtered_store[key] = value
+
+            store.clear()
+            store.update(filtered_store)
 
             self.send_response(200) # just send a response
             self.end_headers()
@@ -313,6 +343,7 @@ class Handler(BaseHTTPRequestHandler):
                         time.sleep(0.1)
 
                 store[key] = value
+                all_known_store[key] = value
 
             self.send_response(200)
             self.end_headers()
@@ -325,6 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             value = self.rfile.read(length)
 
             store[key] = value
+            all_known_store[key] = value
 
             self.send_response(200)
             self.end_headers()
