@@ -104,18 +104,23 @@ tests = [
     #TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
     #TestCase("test view ip change", test_view_ip_change),
 
-    #TestCase("put data only in primary node in own shard", test_put_redirects_to_owning_shard),
-    #TestCase("test multishard view install", test_multishard_view_install),
-    #TestCase("test keys distributed across shards", test_keys_distributed_across_shards),
-    #TestCase("test get redirects to owning shard", test_get_redirects_to_owning_shard),
-    #TestCase("test shard isolation under partition", test_shard_isolation_under_partition),
-    #TestCase("test within shard replication failover", test_within_shard_replication_failover),
+    TestCase("put data only in primary node in own shard", test_put_redirects_to_owning_shard),
+    TestCase("test multishard view install", test_multishard_view_install),
+    TestCase("test keys distributed across shards", test_keys_distributed_across_shards),
+    TestCase("test get redirects to owning shard", test_get_redirects_to_owning_shard),
+    TestCase("test shard isolation under partition", test_shard_isolation_under_partition),
+    TestCase("test within shard replication failover", test_within_shard_replication_failover),
     TestCase("test efficient rekey consistent hashing", test_efficient_rekey_consistent_hashing),
     TestCase("test put_data_key before put view return 500", test_put_data_before_view_returns_500),
     #TestCase("test view accepts arbitrary shard names", test_view_accepts_arbitrary_shard_names),
     #TestCase("test put completes when backup crashed", test_put_completes_when_backup_crashed),
     #TestCase("test put completes when backup partitioned", test_put_completes_when_backup_partitioned),
     #TestCase("test writes not wedged after backup crash", test_writes_not_wedged_after_backup_crash),
+    TestCase("test view accepts arbitrary shard names", test_view_accepts_arbitrary_shard_names),
+    TestCase("test put completes when backup crashed", test_put_completes_when_backup_crashed),
+    TestCase("test put completes when backup partitioned", test_put_completes_when_backup_partitioned),
+    TestCase("test writes not wedged after backup crash", test_writes_not_wedged_after_backup_crash),
+
 ]
 
 

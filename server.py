@@ -9,27 +9,10 @@ my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 view = []
 write_lock = threading.Lock()
 shards = {}
+suspected_down = set()
 # Consistent hashing functions
 
 VIRTUAL_NODES = 100
-
-# send key-value pair to the primary node of another shard when a new shard joins
-def send_key_to_primary(shard_id, key, value):
-    p = primary_of_shard(shard_id)
-    if p is None:
-        return False
-
-    headers = {
-        "Content-Type": "text/plain",
-        "Content-Length": str(len(value))
-    }
-
-    try:
-        url = f"http://{p['address']}/internal/replicate/{key}"
-        resp = send("PUT", url, value, headers)
-        return resp.status == 200
-    except Exception:
-        return False
 
 # Constructs a ring of a 100 shards and returns them via list of (token, shard_id)
 def _build_ring():
@@ -117,8 +100,10 @@ def replicate_to_all(key, value):
     headers = {"Content-Type": "text/plain", "Content-Length": str(len(body))}
 
     pending = {n["id"] for n in view if n["id"] != my_id}
+    pending -= suspected_down
+    deadline = time.time() + 2
 
-    while pending:
+    while pending and time.time() < deadline:
         pending &= {n["id"] for n in view}   # drop nodes no longer in the view
         for node in list(view):
             if node["id"] not in pending:
@@ -129,7 +114,8 @@ def replicate_to_all(key, value):
                 if resp.status == 200:
                     pending.discard(node["id"])
             except Exception:
-                pass
+                suspected_down.add(node["id"])
+                pending.discard(node["id"])
         if pending:
             time.sleep(0.1)
 
@@ -224,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
     
     def do_PUT(self):
-        global view, shards
+        global view, shards, suspected_down
         if self.path == "/view": #if messge is empty
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -240,25 +226,12 @@ class Handler(BaseHTTPRequestHandler):
                 }
 
                 shards = data
+                suspected_down.clear()
                 view = []
                 for nodes in shards.values():
                     if any(n["id"] == my_id for n in nodes):
                         view = nodes
                         break
-                # remove the keys that no longer belong to this shard.
-                keys_to_delete = []
-
-                for key, value in list(store.items()):
-                    owner_shard = shard_for_key(key)
-                    my_sid = my_shard_id()
-
-                    if owner_shard != my_sid:
-                        ok = send_key_to_primary(owner_shard, key, value)
-                        if ok:
-                            keys_to_delete.append(key)
-
-                for key in keys_to_delete:
-                    del store[key]
             except Exception:
                 self.send_response(400)
                 self.end_headers()
@@ -349,17 +322,20 @@ class Handler(BaseHTTPRequestHandler):
             with write_lock:
                 members = shards[target_shard]
                 pending = {n["id"] for n in members if n["id"] != my_id}
+                pending -= suspected_down
+                deadline = time.time() + 2
 
                 headers = {
                     "Content-Type": "text/plain",
                     "Content-Length": str(len(value))
                 }
 
-                while pending:
+                while pending and time.time() < deadline:
                     for node in list(members):
                         if node["id"] not in pending:
                             continue
                         if not ping_node(node["address"]):
+                            suspected_down.add(node["id"])
                             pending.discard(node["id"])
                             continue
 
@@ -369,7 +345,8 @@ class Handler(BaseHTTPRequestHandler):
                             if resp.status == 200:
                                 pending.discard(node["id"])
                         except Exception:
-                            pass
+                            suspected_down.add(node["id"])
+                            pending.discard(node["id"])
 
                     if pending:
                         time.sleep(0.1)
