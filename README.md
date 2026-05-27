@@ -5,24 +5,26 @@
 
 ## 2. How you got new nodes up to speed
 
-1. When there is a new node join the views, in order to make sure the new node was up to date, the primary node would send all the key-values pairs that stored in its key-value store to the new node. Once the new node stored all the replicated values, it will send the success acks back to the primary node, and the sync process will be considered complete.
+1. when a new node join the view, every existing node in the cluster need to updates the keys that stored within them, such that each shard will recomputes the key ownership using the consistent hashing and certain portion of the keys from each shard will be deleted and remove to the new shard's primary node.
+2. When the view changes, the backup replicas will synchroinze their states from the primary node within the same shard by checking the ownership of each key using the updated consistent hashing view before storing it locally, because the backup node might receive the view changes before the primary node, it we need to ensure that the keys that we replicate from the primary node was not stale.
 
 ## 3. How you chose which nodes to play which roles and what roles they played
 
 1. We applied the primary/backup replication protocol for this assignment
-2. The node with the smallest node id will considered as primary node, others will be backup node.
-3. The primary node was responsible for handling clients reads and writes, maintaining the global ordering of writes, replicate all the values to the backup replicas and help to synchronize when there is a view change that caused by the newly added node.
-4. The backup node was responsible for store all the replicated key-values pair from the primary node, redirect the client requests to the primary node, and rejecting the client request if the primary node was dead.
+2. The node with the smallest node id within each shard will considered as primary node, others will be backup node.
+3. The primary node of each shard was responsible for handling clients reads and writes, maintaining the global ordering of writes, replicate all the values to the backup replicas and help to synchronize when there is a view change that caused by the newly added node.
+4. The backup node of each shard was responsible for store all the replicated key-values pair from the primary node, redirect the client requests to the primary node, and rejecting the client request if the primary node was dead.
 
 ## 4. Your server's architecture (what directories/files do what)
 
 1. `server.py` — the main server file containing all key-value store logic including:
 
    Helper functions:
-   1. Determine the primry node for operations
-   2. Identify whether the node is primary or not
-   3. Primary/backup replication
-   4. redirect request when the request goes to backup instead of primary node logic
+   1. consistent hashing to assign position for nodes and values in hashing ring 
+   2. Determine the primry node for operations
+   3. Identify whether the node is primary or not
+   4. Primary/backup replication
+   5. redirect request when the request goes to backup instead of primary node logic
       HTTP request handlers for /ping, /view, /data/{key}
 
 2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
