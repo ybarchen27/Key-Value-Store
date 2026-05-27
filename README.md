@@ -64,8 +64,9 @@ Instead of only testing each endpoint in isolation, we test the ways the distrib
 
 ### Darlene
 
-1. PUT `/view` endpoint so the server reads the JSON request body and saves the current replica view.
-2. Added error handling for malformed view requests.
+1. Updated /view to support sharded views, collect keys during view changes, and keep only keys owned by the node's current shard.
+2. Improved shard failure handling so writes do not hang forever when a backup replica is crashed or partitioned.
+3. Added edge-case tests for wrong-shard redirects, missing keys, rekeying after view changes, and writes before a view is installed.
 
 ## 7. No more than one paragraph on how your group used LLMs to complete the assignment
 
