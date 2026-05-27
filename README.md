@@ -32,14 +32,14 @@
 ## 5. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
 Instead of only testing each endpoint in isolation, we test the ways the distributed system can break. Below are the ways we tested core behavior as well as any edge cases.
-Shard routing: keys sent to the wrong shard should return 307 redirects to the owning shard.
-Shard distribution: keys should spread across multiple shards, not all land on one node.
-Within-shard replication: replicas in the same shard should receive writes, and a backup should be able to serve after failover.
-Shard isolation: a crash or partition in one shard should not block reads/writes in another shard.
-View changes and rekeying: after a new shard is added, keys should move according to consistent hashing, and the new shard should receive some keys.
-Efficient rekeying: adding a shard should not reshuffle almost every key.
-Failure handling: crashed or partitioned backups should not make future writes hang forever.
-Edge cases: missing keys sent to the wrong shard should redirect first, and old owners should not serve stale moved keys after rekeying. 
+1. Shard routing: keys sent to the wrong shard should return 307 redirects to the owning shard.
+2. Shard distribution: keys should spread across multiple shards, not all land on one node.
+3. Within-shard replication: replicas in the same shard should receive writes, and a backup should be able to serve after failover.
+4. Shard isolation: a crash or partition in one shard should not block reads/writes in another shard.
+5. View changes and rekeying: after a new shard is added, keys should move according to consistent hashing, and the new shard should receive some keys.
+6. Efficient rekeying: adding a shard should not reshuffle almost every key.
+7. Failure handling: crashed or partitioned backups should not make future writes hang forever.
+8. Edge cases: missing keys sent to the wrong shard should redirect first, and old owners should not serve stale moved keys after rekeying. 
 
 ## 6. Which group members did what
 
