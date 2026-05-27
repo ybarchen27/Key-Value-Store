@@ -60,6 +60,8 @@ from .tests.asgn4.test_put_completes_when_backup_crashed import test_put_complet
 from .tests.asgn4.test_put_completes_when_backup_partitioned import test_put_completes_when_backup_partitioned
 from .tests.asgn4.test_put_redirects_to_owning_shard import test_put_redirects_to_owning_shard
 from .tests.asgn4.test_writes_not_wedged_after_backup_crash import test_writes_not_wedged_after_backup_crash
+from .tests.asgn4.test_missing_key_redirects_to_owning_shard import test_missing_key_redirects_to_owning_shard
+from .tests.asgn4.test_old_owner_redirects_after_rekey import test_old_owner_redirects_after_rekey
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -114,6 +116,8 @@ tests = [
     TestCase("test put completes when backup crashed", test_put_completes_when_backup_crashed),
     TestCase("test put completes when backup partitioned", test_put_completes_when_backup_partitioned),
     TestCase("test writes not wedged after backup crash", test_writes_not_wedged_after_backup_crash),
+    TestCase("test missing key redirects to owning shard", test_missing_key_redirects_to_owning_shard),
+    TestCase("test old owner redirects after rekey", test_old_owner_redirects_after_rekey),
 ]
 
 
