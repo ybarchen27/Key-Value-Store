@@ -61,7 +61,8 @@ Instead of only testing each endpoint in isolation, we test the ways the distrib
 
 1. get/data/{key} api
 2. wrote tests testing for consistency and fault tolernece
-3. Did some bug fixes for helper functions like replicate_to_all and apply_view_changes
+3. Did some bug fixes for helper functions like replicate_to_all and apply_view_changes 
+4. help created functions for consistent hashing like: _build_ring() , hard_for_key(key), my_shard_id(), primary_of_shard(shard_id), nodes_from_shards(*shard_maps)
 
 ### Darlene
 
