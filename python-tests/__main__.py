@@ -63,6 +63,10 @@ from .tests.asgn4.test_writes_not_wedged_after_backup_crash import test_writes_n
 from .tests.asgn4.test_missing_key_redirects_to_owning_shard import test_missing_key_redirects_to_owning_shard
 from .tests.asgn4.test_old_owner_redirects_after_rekey import test_old_owner_redirects_after_rekey
 from .tests.asgn4.PUT_data_before_PUT_view_should_return_500 import test_put_data_before_view_returns_500
+from .tests.asgn4.test_efficient_rekey_shard_removal import test_efficient_rekey_on_shard_removal
+from .tests.asgn4.test_node_moves_between_shards import test_node_moves_between_shards
+from .tests.asgn4.test_replication_is_synchronous import test_replication_is_synchronous
+from .tests.asgn4.test_new_node_onboarding import test_new_node_onboarding
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -124,6 +128,10 @@ tests = [
     TestCase("test writes not wedged after backup crash", test_writes_not_wedged_after_backup_crash),
     TestCase("test missing key redirects to owning shard", test_missing_key_redirects_to_owning_shard),
     TestCase("test old owner redirects after rekey", test_old_owner_redirects_after_rekey),
+    TestCase("test efficient rekey on shard removal", test_efficient_rekey_on_shard_removal),
+    TestCase("test node moves between shards", test_node_moves_between_shards),
+    TestCase("test replication is synchronous", test_replication_is_synchronous),
+    TestCase("test new node onboarding", test_new_node_onboarding),
 ]
 
 
