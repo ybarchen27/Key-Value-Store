@@ -38,7 +38,7 @@ We hash each key and look up its owning shard on a consistent hashing ring. The 
 
 2. `Dockerfile` — packages and runs the server in an isolated container on port 8081
 
-## 6. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
+## 6. How you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
 Instead of only testing each endpoint in isolation, we tested the ways the distributed system can break. Below are the ways we tested core behavior as well as any edge cases.
 
