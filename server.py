@@ -82,15 +82,18 @@ def redirect_to_primary(handler):
     # if the server has not receive a view yet, return 500
     if ln is None:
         handler.send_response(500)
+        handler.send_header("Content-Length", "0")
         handler.end_headers()
         return
     # check if the primary node is reachable, if not return 503, service unavailable
     if not ping_node(ln["address"]):
         handler.send_response(503)
+        handler.send_header("Content-Length", "0")
         handler.end_headers()
         return
     # it asks the node to retry the same request at the url
     handler.send_response(307)
+    handler.send_header("Content-Length", "0")
     handler.send_header("Location", f"http://{ln['address']}{handler.path}")
     handler.end_headers()
 
@@ -141,8 +144,8 @@ class Handler(BaseHTTPRequestHandler):
 
     
     def do_GET(self):
+        self.drain_body()
         if self.path == "/ping": #if messge is empty
-            self.drain_body()
             self.send_response(200) # just send a response
             self.send_header("Content-Length", "0") #tells client specifically that body is zero bytes
             self.end_headers()
@@ -188,6 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.end_headers()
                         return
                     self.send_response(307)
+                    self.send_header("Content-Length", "0")
                     self.send_header("Location", f"http://{ln['address']}{self.path}")
                     self.end_headers()
                     return
@@ -199,6 +203,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if key not in store: 
                 self.send_response(404) #return 404 error
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
             else:
@@ -234,6 +239,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
             except Exception:
                 self.send_response(400)
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
             
@@ -267,6 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             store.update(filtered_store)
 
             self.send_response(200) # just send a response
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         elif self.path.startswith("/data/"): #if messege contains data
@@ -278,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             if not shards:
                 store[key] = value
                 self.send_response(500)
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
             # use consistent hashing to determine which shard own the keys

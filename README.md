@@ -5,7 +5,7 @@
 
 ## 2. How you got new nodes up to speed
 
-1. when a new node join the view, every existing node in the cluster need to updates the keys that stored within them, such that each shard will recomputes the key ownership using the consistent hashing and certain portion of the keys from each shard will be deleted and remove to the new shard's primary node.
+1. When a new node join the view, every existing node in the cluster need to updates the keys that stored within them, such that each shard will recomputes the key ownership using the consistent hashing and certain portion of the keys from each shard will be deleted and remove to the new shard's primary node.
 2. When the view changes, the backup replicas will synchroinze their states from the primary node within the same shard by checking the ownership of each key using the updated consistent hashing view before storing it locally, because the backup node might receive the view changes before the primary node, it we need to ensure that the keys that we replicate from the primary node was not stale.
 
 ## 3. How you chose which nodes to play which roles and what roles they played
@@ -20,7 +20,7 @@
 1. `server.py` — the main server file containing all key-value store logic including:
 
    Helper functions:
-   1. consistent hashing to assign position for nodes and values in hashing ring 
+   1. consistent hashing to assign position for nodes and values in hashing ring
    2. Determine the primry node for operations
    3. Identify whether the node is primary or not
    4. Primary/backup replication
@@ -32,6 +32,7 @@
 ## 5. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
 Instead of only testing each endpoint in isolation, we test the ways the distributed system can break. Below are the ways we tested core behavior as well as any edge cases.
+
 1. Shard routing: keys sent to the wrong shard should return 307 redirects to the owning shard.
 2. Shard distribution: keys should spread across multiple shards, not all land on one node.
 3. Within-shard replication: replicas in the same shard should receive writes, and a backup should be able to serve after failover.
@@ -39,7 +40,7 @@ Instead of only testing each endpoint in isolation, we test the ways the distrib
 5. View changes and rekeying: after a new shard is added, keys should move according to consistent hashing, and the new shard should receive some keys.
 6. Efficient rekeying: adding a shard should not reshuffle almost every key.
 7. Failure handling: crashed or partitioned backups should not make future writes hang forever.
-8. Edge cases: missing keys sent to the wrong shard should redirect first, and old owners should not serve stale moved keys after rekeying. 
+8. Edge cases: missing keys sent to the wrong shard should redirect first, and old owners should not serve stale moved keys after rekeying.
 
 ## 6. Which group members did what
 
