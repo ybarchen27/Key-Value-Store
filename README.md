@@ -12,11 +12,15 @@
 
 ## 4. Your server's architecture (what directories/files do what)
 
-`server.py` — single-file server containing:
+Our server lives in one file called `server.py`.
 
-- **Helpers:** 
+It has a few helpers. `primary_node()` picks the lowest-id node in the view. `is_primary()` checks if this node is the primary. `ping_node(address, timeout=0.3)` does a GET /ping liveness check with a 300ms timeout. `redirect_to_primary()` issues the 307 and returns a 503 instead if the primary is unreachable, or a 500 if no view has been received yet. `replicate_to_all()` sends out a write to every other node in the view. `send()` wraps urllib with a 2-second timeout.
 
-`Dockerfile` — packages and runs the server on port 8081. Node identity comes from the `NODE_IDENTIFIER` environment variable.
+The public endpoints are GET /ping, GET /data/{key}, PUT /data/{key}, and PUT /view.
+
+There are also two internal endpoints. PUT /internal/replicate/{key} handles primary to backup replication. GET /internal/keys handles new-node state transfer.
+
+The `Dockerfile` packages and runs the server on port 8081. Node identity comes from the `NODE_IDENTIFIER` environment variable.
 
 ## 5. how you tested your code (cite your classmates here if you used their tests!). Note that you do not need to describe every test, but you should provide a high-level overview of your testing strategy.
 
