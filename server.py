@@ -2,14 +2,12 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import json, os, urllib.request, time, hashlib, threading
 store = {} # A global dictionary to store key-value pairs
-all_known_store = {}
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
 view = []
 write_lock = threading.Lock()
 shards = {}
-suspected_down = set()
 # Consistent hashing functions
 
 VIRTUAL_NODES = 100
@@ -97,31 +95,6 @@ def redirect_to_primary(handler):
     handler.send_header("Location", f"http://{ln['address']}{handler.path}")
     handler.end_headers()
 
-# used for primary/backup replication, every backup node get a copy of write from the primary node, it will keep retry if the replication fail
-def replicate_to_all(key, value):
-    body = value
-    headers = {"Content-Type": "text/plain", "Content-Length": str(len(body))}
-
-    pending = {n["id"] for n in view if n["id"] != my_id}
-    pending -= suspected_down
-    deadline = time.time() + 2
-
-    while pending and time.time() < deadline:
-        pending &= {n["id"] for n in view}   # drop nodes no longer in the view
-        for node in list(view):
-            if node["id"] not in pending:
-                continue
-            url = f"http://{node['address']}/internal/replicate/{key}"
-            try: #change fixed replicate all
-                resp = send("PUT", url, body, headers)
-                if resp.status == 200:
-                    pending.discard(node["id"])
-            except Exception:
-                suspected_down.add(node["id"])
-                pending.discard(node["id"])
-        if pending:
-            time.sleep(0.1)
-
 
 # returns True if the node at address responds to a liveness check
 # within timeout seconds, False otherwise
@@ -151,9 +124,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         elif self.path == "/internal/keys": #new internal keys
-            migration_keys = dict(all_known_store)
-            migration_keys.update(store)
-            body = json.dumps({k: v.decode() for k, v in migration_keys.items()}).encode()
+            body = json.dumps({k: v.decode() for k, v in store.items()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -215,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
     
     def do_PUT(self):
-        global view, shards, suspected_down
+        global view, shards
         if self.path == "/view": #if messge is empty
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -231,7 +202,6 @@ class Handler(BaseHTTPRequestHandler):
                 }
 
                 shards = data
-                suspected_down.clear()
                 view = []
                 for nodes in shards.values():
                     if any(n["id"] == my_id for n in nodes):
@@ -243,8 +213,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            collected_store = dict(all_known_store)
-            collected_store.update(store)
+            collected_store = dict(store)
             for node in nodes_from_shards(old_shards, shards):
                 if node["id"] == my_id:
                     continue
@@ -259,8 +228,6 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
 
-            all_known_store.clear()
-            all_known_store.update(collected_store)
 
             current_shard = my_shard_id()
             filtered_store = {}
@@ -269,8 +236,30 @@ class Handler(BaseHTTPRequestHandler):
                     if shard_for_key(key) == current_shard:
                         filtered_store[key] = value
 
+            old_store = dict(store)
+
             store.clear()
             store.update(filtered_store)
+
+            if current_shard is not None:
+                push_headers = {}
+                for key, value in old_store.items():
+                    target = shard_for_key(key)
+                    if target == current_shard:
+                        continue
+                    p = primary_of_shard(target)
+                    if p is None or p["id"] == my_id:
+                        continue
+                    push_headers = {
+                        "Content-Type": "text/plain",
+                        "Content-Length": str(len(value))
+                    }
+                    try:
+                        send("PUT", f"http://{p['address']}/internal/replicate/{key}",
+                             value, push_headers)
+                    except Exception:
+                        pass
+
 
             self.send_response(200) # just send a response
             self.send_header("Content-Length", "0")
@@ -283,7 +272,6 @@ class Handler(BaseHTTPRequestHandler):
             
             # return 500 when the shard was empty
             if not shards:
-                store[key] = value
                 self.send_response(500)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -293,6 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             # if no shard found or target shard exist but no replicas nodes, return 500
             if target_shard is None or not shards.get(target_shard):
                 self.send_response(500)
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
             # check if the server belong to the shard that responsible for this key
@@ -300,13 +289,16 @@ class Handler(BaseHTTPRequestHandler):
                 p = primary_of_shard(target_shard)
                 if p is None:
                     self.send_response(500)
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
                 if not ping_node(p["address"]):
                     self.send_response(503)
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
                 self.send_response(307)
+                self.send_header("Content-Length", "0")
                 self.send_header("Location", f"http://{p['address']}{self.path}")
                 self.end_headers()
                 return
@@ -314,15 +306,18 @@ class Handler(BaseHTTPRequestHandler):
             p = primary_of_shard(target_shard)
             if p is None:
                 self.send_response(500)
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
 
             if p["id"] != my_id:
                 if not ping_node(p["address"]):
                     self.send_response(503)
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
                 self.send_response(307)
+                self.send_header("Content-Length", "0")
                 self.send_header("Location", f"http://{p['address']}{self.path}")
                 self.end_headers()
                 return
@@ -330,20 +325,17 @@ class Handler(BaseHTTPRequestHandler):
             with write_lock:
                 members = shards[target_shard]
                 pending = {n["id"] for n in members if n["id"] != my_id}
-                pending -= suspected_down
-                deadline = time.time() + 2
 
                 headers = {
                     "Content-Type": "text/plain",
                     "Content-Length": str(len(value))
                 }
 
-                while pending and time.time() < deadline:
+                while pending:
                     for node in list(members):
                         if node["id"] not in pending:
                             continue
                         if not ping_node(node["address"]):
-                            suspected_down.add(node["id"])
                             pending.discard(node["id"])
                             continue
 
@@ -353,16 +345,14 @@ class Handler(BaseHTTPRequestHandler):
                             if resp.status == 200:
                                 pending.discard(node["id"])
                         except Exception:
-                            suspected_down.add(node["id"])
-                            pending.discard(node["id"])
-
+                            pass
                     if pending:
                         time.sleep(0.1)
 
                 store[key] = value
-                all_known_store[key] = value
 
             self.send_response(200)
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         elif self.path.startswith("/internal/replicate/"):
@@ -373,14 +363,15 @@ class Handler(BaseHTTPRequestHandler):
             value = self.rfile.read(length)
 
             store[key] = value
-            all_known_store[key] = value
 
             self.send_response(200)
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
 
         # return 404 not found if the path was invalid
         self.send_response(404)
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
 if __name__ == "__main__":
