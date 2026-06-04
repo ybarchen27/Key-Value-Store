@@ -139,20 +139,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            ln = primary_node()
-            if ln is not None and ln["id"] != my_id:
-                try:
-                    req = urllib.request.Request(
-                        f"http://{ln['address']}/internal/keys",
-                        method="GET"
-                    )
-                    with urllib.request.urlopen(req, timeout=2) as resp:
-                        payload = json.loads(resp.read().decode())
-                    new_store = {k: v.encode() for k, v in payload.items()}
-                    store.clear()
-                    store.update(new_store)
-                except Exception:
-                    pass
+            if not store:
+                for node in view:
+                    if node["id"] == my_id:
+                        continue
+                    try:
+                        req = urllib.request.Request(
+                            f"http://{node['address']}/internal/keys",
+                            method="GET"
+                        )
+                        with urllib.request.urlopen(req, timeout=2) as resp:
+                            payload = json.loads(resp.read().decode())
+                            for k, v in payload.items():
+                                store[k] = v.encode()
+                        break
+                    except Exception:
+                        continue
 
             self.send_response(200) # just send a response
             self.end_headers()
