@@ -10,9 +10,9 @@ write_lock = threading.Lock()
 
 # Helper functions
 # # it builds a http request object and doing the send operation, if no response send back within 2 sec, system will failed.
-def send(method, url, body=b"", headers={}):
+def send(method, url, body=b"", headers={}, timeout=2):
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
-    return urllib.request.urlopen(req, timeout=2)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 # it helps to decide primary node for the operation, which the node with the smallest id will be primary node
 def primary_node():
@@ -57,7 +57,7 @@ def replicate_to_all(key, value):
                 continue
             url = f"http://{node['address']}/internal/replicate/{key}"
             try:
-                resp = send("PUT", url, body, headers)
+                resp = send("PUT", url, body, headers, timeout = 5)
                 if resp.status == 200:
                     pending.discard(node["id"])
             except Exception:
@@ -200,5 +200,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     # It lets the server handle multiple requests at once
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer(("0.0.0.0", 8081), Handler)
     server.serve_forever()

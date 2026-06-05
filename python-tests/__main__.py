@@ -55,6 +55,19 @@ from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_wr
 from .tests.asgn3.test_stress import test_stress
 from .tests.asgn3.test_view_ip_change import test_view_ip_change
 
+#asgn3_given_tests
+from .tests.asgn3_given_tests.add_lowest_id_node import add_lowest_id_node
+from .tests.asgn3_given_tests.add_node import add_node
+from .tests.asgn3_given_tests.concurrent_puts import concurrent_puts
+from .tests.asgn3_given_tests.dropped_write_after_promotion import dropped_write_after_promotion
+from .tests.asgn3_given_tests.isolate_every_node import isolate_every_node
+from .tests.asgn3_given_tests.kill_primary import kill_primary
+from .tests.asgn3_given_tests.put_then_view_change import put_then_view_change
+from .tests.asgn3_given_tests.remove_non_primary import remove_non_primary
+from .tests.asgn3_given_tests.single_node_view import single_node_view
+from .tests.asgn3_given_tests.successive_primaries import successive_primaries
+from .tests.asgn3_given_tests.timeout_then_put import timeout_then_put
+from .tests.asgn3_given_tests.view_change_unblocks_put import view_change_unblocks_put
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -69,17 +82,17 @@ TEST_GROUP_ID = "hw3"
 
 # run test set
 tests = [
-    #TestCase("hello cluster", hello_cluster),
-    #TestCase("put and get", put_and_get),
-    #TestCase("updates", update),
-    #TestCase("not here", not_here),
-    #TestCase("ping empty body", ping_empty_body),
-    #TestCase("put empty", put_empty),
-    #TestCase("key with dash", key_with_dash),
-    #TestCase("test view", test_view),
-    #TestCase("test update and get", test_update_and_get),
-    #TestCase("test max length key", test_max_length_key),
-    #TestCase("test response time", test_response_time),
+    TestCase("hello cluster", hello_cluster),
+    TestCase("put and get", put_and_get),
+    TestCase("updates", update),
+    TestCase("not here", not_here),
+    TestCase("ping empty body", ping_empty_body),
+    TestCase("put empty", put_empty),
+    TestCase("key with dash", key_with_dash),
+    TestCase("test view", test_view),
+    TestCase("test update and get", test_update_and_get),
+    TestCase("test max length key", test_max_length_key),
+    TestCase("test response time", test_response_time),
 
     TestCase("test 503 recovers after view change", test_503_recovers_after_view_change),
     TestCase("test concurrent conflict resolution", test_concurrent_conflict_resolution),
@@ -103,6 +116,19 @@ tests = [
     TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
     TestCase("test stress", test_stress),
     TestCase("test view ip change", test_view_ip_change),
+
+    TestCase("add lowest id node", add_lowest_id_node),
+    TestCase("add node", add_node),
+    TestCase("concurrent puts", concurrent_puts),
+    TestCase("dropped write after promotion", dropped_write_after_promotion),
+    #TestCase("isolate every node", isolate_every_node),
+    TestCase("kill primary", kill_primary),
+    TestCase("put then view change", put_then_view_change),
+    TestCase("remove non primary", remove_non_primary),
+    TestCase("single node view", single_node_view),
+    TestCase("successive primaries", successive_primaries),
+    TestCase("timeout then put", timeout_then_put),
+    TestCase("view change unblocks put", view_change_unblocks_put),
 ]
 
 

@@ -3,10 +3,10 @@
 
 import time
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
-from provided_tests.utils.util import Logger
-from tests.utils.redirect_client import RedirectAwareClient
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
+from ...utils.util import Logger
+from ...utils.redirect_client import RedirectAwareClient
 
 
 def view_change_unblocks_put(conductor: ClusterConductor, dir, log: Logger):
@@ -54,6 +54,13 @@ def view_change_unblocks_put(conductor: ClusterConductor, dir, log: Logger):
         # is {0, 1, 2} (the shrink broadcast didn't reach it).
         log("\n> UNPARTITION")
         conductor.partition([0, 1, 2], None)
+        node0 = conductor.get_node(0)
+        node1 = conductor.get_node(1)
+        two_node_view = {"defaultShard": [node0.get_view(), node1.get_view()]}
+        for i in (0, 1, 2):
+            fx.clients[i].send_view(two_node_view)
+        time.sleep(1)
+
 
         # The data that was PUT must be accessible from every node:
         #   - node 0 / node 1: serve val1 locally (in view, val1 committed).

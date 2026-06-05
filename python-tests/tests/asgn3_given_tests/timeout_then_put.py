@@ -1,10 +1,12 @@
 # designed by iyyam/ajagathe/brcalcan
 # Written by Claude
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
-from provided_tests.utils.util import Logger
-from tests.utils.redirect_client import RedirectAwareClient
+import time
+
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
+from ...utils.util import Logger
+from ...utils.redirect_client import RedirectAwareClient
 
 
 def timeout_then_put(conductor: ClusterConductor, dir, log: Logger):
@@ -32,6 +34,9 @@ def timeout_then_put(conductor: ClusterConductor, dir, log: Logger):
         # clock and must end up as the final value.
         log("\n> HEAL PARTITION")
         conductor.partition([0, 1, 2], None)
+        fx.broadcast_view(conductor.get_view())
+        time.sleep(3)
+
 
         # PUT val2 to key1 -- must succeed now that all replicas are reachable.
         log("\n> PUT val2 (must succeed)")

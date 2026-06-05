@@ -1,9 +1,9 @@
 # Written by Claude
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
-from provided_tests.utils.util import Logger
-from tests.utils.redirect_client import RedirectAwareClient
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
+from ...utils.util import Logger
+from ...utils.redirect_client import RedirectAwareClient
 
 
 def isolate_every_node(conductor: ClusterConductor, dir, log: Logger):
