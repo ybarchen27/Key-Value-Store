@@ -39,7 +39,6 @@ from .tests.asgn3.test_healthy_view_change import test_healthy_view_change
 from .tests.asgn3.test_kill_node_data_survives import test_kill_node_data_survives
 from .tests.asgn3.test_new_node_gets_state import test_new_node_gets_state
 from .tests.asgn3.test_no_double_redirect import test_no_double_redirect
-from .tests.asgn3.test_nonempty_rejoin_syncs import test_nonempty_rejoin_syncs
 from .tests.asgn3.test_ping_all_nodes import test_ping_all_nodes
 from .tests.asgn3.test_ping_node_detects_dead_primary import test_ping_node_detects_dead_primary
 from .tests.asgn3.test_ping_node_detects_partitioned_primary import test_ping_node_detects_partitioned_primary
@@ -60,7 +59,6 @@ from .tests.asgn3_given_tests.add_lowest_id_node import add_lowest_id_node
 from .tests.asgn3_given_tests.add_node import add_node
 from .tests.asgn3_given_tests.concurrent_puts import concurrent_puts
 from .tests.asgn3_given_tests.dropped_write_after_promotion import dropped_write_after_promotion
-from .tests.asgn3_given_tests.isolate_every_node import isolate_every_node
 from .tests.asgn3_given_tests.kill_primary import kill_primary
 from .tests.asgn3_given_tests.put_then_view_change import put_then_view_change
 from .tests.asgn3_given_tests.remove_non_primary import remove_non_primary
@@ -101,7 +99,6 @@ tests = [
     TestCase("test kill node data survives", test_kill_node_data_survives),
     TestCase("test new node gets state", test_new_node_gets_state),
     TestCase("test no double redirect", test_no_double_redirect),
-    #TestCase("test_nonempty_rejoin_syncs", test_nonempty_rejoin_syncs),
     TestCase("test ping all nodes", test_ping_all_nodes),
     TestCase("test ping node detects dead primary", test_ping_node_detects_dead_primary),
     TestCase("test ping node detects partitioned primary", test_ping_node_detects_partitioned_primary),
@@ -121,7 +118,6 @@ tests = [
     TestCase("add node", add_node),
     TestCase("concurrent puts", concurrent_puts),
     TestCase("dropped write after promotion", dropped_write_after_promotion),
-    #TestCase("isolate every node", isolate_every_node),
     TestCase("kill primary", kill_primary),
     TestCase("put then view change", put_then_view_change),
     TestCase("remove non primary", remove_non_primary),
