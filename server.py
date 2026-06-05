@@ -13,6 +13,8 @@ import socket
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
+    timeout = 30
+    request_queue_size = 500
 
 
 NODE_ID = int(os.environ.get("NODE_IDENTIFIER", 0))
@@ -488,22 +490,22 @@ class Handler(BaseHTTPRequestHandler):
             
             client_context = parse_cookie(self.headers)
             
+            merged_vc = {}
+            # merge the write history the client already seen into one vector clock with the new write
+            for seen in client_context.values():
+                merged_vc = vc_merge(merged_vc, seen.get("vc", {}))
+            deps = expand_context(client_context)
+
             with store_lock:
                 # Increase the write counter by 1
                 my_counter += 1
-
-                merged_vc = {}
-                # merge the write history the client already seen into one vector clock with the new write
-                for seen in client_context.values():
-                    merged_vc = vc_merge(merged_vc, seen.get("vc", {}))
-
                 merged_vc[NODE_ID] = my_counter
                 # build new entry for the key
                 entry = {
                     "value": value,
                     "vc": merged_vc,
                     "node": NODE_ID,
-                    "deps": expand_context(client_context),
+                    "deps": deps,
                 }
                 # compare the new entry with the existed version in the store and store the newer version
                 current = store.get(key)
@@ -511,9 +513,9 @@ class Handler(BaseHTTPRequestHandler):
                 store[key] = winner
                 # mark the key that later use for eventual consistency replication
                 dirty_keys[key] = time.time()
-                sync_event.set()
                 # update the client's context for the key
                 merge_context_entry(client_context, key, {"vc": winner["vc"], "node": winner["node"]})
+            sync_event.set()
             # send the updated cookie back to the client
             self.send_response(200)
             self.send_header("Set-Cookie", make_cookie(client_context))
@@ -522,6 +524,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/internal/sync":
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
+            needs_sync = False
             with store_lock:
                 for key, entry in payload.items():
                     incoming = {
@@ -535,8 +538,15 @@ class Handler(BaseHTTPRequestHandler):
                             "vc": normalize_vc(dep_entry.get("vc", {})),
                             "node": int(dep_entry.get("node", 0)),
                         }
-                    store[key] = choose_winner(store.get(key), incoming)
+                    old = store.get(key)
+                    winner = choose_winner(old, incoming)
+                    store[key] = winner
                     my_counter = max(my_counter, incoming["vc"].get(NODE_ID, 0))
+                    if winner is not old:
+                        dirty_keys[key] = time.time()
+                        needs_sync = True
+            if needs_sync:
+                sync_event.set()
             self.send_response(200)
             self.end_headers()
             return

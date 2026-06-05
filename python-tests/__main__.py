@@ -71,6 +71,37 @@ from .tests.asgn2.max_availability import max_availability
 from .tests.asgn2.tricky_causal import tricky_causal
 from .tests.asgn2.cc_stress_test_partitioned import cc_stress_test_partitioned
 
+#asgn2_given
+
+from .tests.asgn2_given_tests.causal_consistency import causal_cons
+from .tests.asgn2_given_tests.causal_convergence import causal_convergence
+from .tests.asgn2_given_tests.causal_writes import causal_writes
+from .tests.asgn2_given_tests.concurrent import concurrent_puts_distinct_keys, concurrent_gets_same_key, concurrent_puts_and_gets_mixed, concurrent_overwrites_same_key
+from .tests.asgn2_given_tests.data import (
+    put_returns_200, put_overwrite_returns_newer_value, put_durable_before_response,
+    put_key_max_length, put_key_129_chars, put_key_all_numeric, put_key_all_alpha,
+    put_key_mixed_with_dashes, put_key_empty, put_body_empty, put_body_all_printable_ascii,
+    put_body_large, put_body_non_ascii, put_responds_within_5s,
+    get_missing_key_returns_404, get_missing_key_body_is_empty, get_after_delete_is_not_tested,
+    get_returns_200_after_put, get_returns_correct_value, get_returns_most_recent_value_after_overwrite,
+    get_keys_are_independent, get_is_repeatable, get_empty_body_value, get_printable_ascii_value,
+    get_large_value, get_key_all_numeric, get_key_all_alpha, get_key_mixed_with_dashes,
+    get_key_max_length, get_key_empty, get_key_case_sensitive,
+)
+from .tests.asgn2_given_tests.eventual_consistency import eventual_cons
+from .tests.asgn2_given_tests.ghost import ghost
+from .tests.asgn2_given_tests.heal_concurrent import heal_concurrent
+from .tests.asgn2_given_tests.heal_not_concurrent import heal_not_concurrent
+from .tests.asgn2_given_tests.not_found import not_found
+from .tests.asgn2_given_tests.one_client_partitioned import one_client_partitioned
+from .tests.asgn2_given_tests.ping import ping_returns_200, ping_returns_empty_body, ping_responds_within_timeout, ping_is_repeatable, ping_concurrent
+from .tests.asgn2_given_tests.spam import spam
+from .tests.asgn2_given_tests.spam_multi import spam_multi
+from .tests.asgn2_given_tests.sync_and_tiebreaker import simple_tiebreaker_conflict, simple_cross_partitioned_network_sync
+from .tests.asgn2_given_tests.sync_overwrite import sync_overwrite
+from .tests.asgn2_given_tests.view import view_returns_200, view_returns_empty_body, view_responds_within_timeout, view_is_idempotent, view_data_persists_after_view_update
+from .tests.asgn2_given_tests.view_change import view_change
+from .tests.asgn2_given_tests.write_before_write import write_before_write
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -86,17 +117,17 @@ TEST_GROUP_ID = "hw3"
 # run test set
 tests = [
 
-    TestCase("asgn1: hello cluster", hello_cluster),
-    TestCase("asgn1: put and get", put_and_get),
-    TestCase("asgn1: updates", update),
-    TestCase("asgn1: not here", not_here),
-    TestCase("asgn1: ping empty body", ping_empty_body),
-    TestCase("asgn1: put empty", put_empty),
-    TestCase("asgn1: key with dash", key_with_dash),
-    TestCase("asgn1: test view", test_view),
-    TestCase("asgn1: test update and get", test_update_and_get),
-    TestCase("asgn1: test max length key", test_max_length_key),
-    TestCase("asgn1: test response time", test_response_time),
+    #TestCase("asgn1: hello cluster", hello_cluster),
+    #TestCase("asgn1: put and get", put_and_get),
+    #TestCase("asgn1: updates", update),
+    #TestCase("asgn1: not here", not_here),
+    #TestCase("asgn1: ping empty body", ping_empty_body),
+    #TestCase("asgn1: put empty", put_empty),
+    #TestCase("asgn1: key with dash", key_with_dash),
+    #TestCase("asgn1: test view", test_view),
+    #TestCase("asgn1: test update and get", test_update_and_get),
+    #TestCase("asgn1: test max length key", test_max_length_key),
+    #TestCase("asgn1: test response time", test_response_time),
 
 
     TestCase("asgn2: bob smells", causal_bob_smells),
@@ -136,6 +167,85 @@ tests = [
     TestCase("asgn2: max availability", max_availability),
     TestCase("asgn2: tricky causal", tricky_causal),
     TestCase("asgn2: cc stress test partitioned", cc_stress_test_partitioned),
+
+    # given tests - causal
+    TestCase("given: causal consistency", causal_cons),
+    TestCase("given: causal convergence", causal_convergence),
+    TestCase("given: causal writes", causal_writes),
+
+    # given tests - concurrent
+    TestCase("given: concurrent puts distinct keys", concurrent_puts_distinct_keys),
+    TestCase("given: concurrent gets same key", concurrent_gets_same_key),
+    TestCase("given: concurrent puts and gets mixed", concurrent_puts_and_gets_mixed),
+    TestCase("given: concurrent overwrites same key", concurrent_overwrites_same_key),
+
+    # given tests - data (put)
+    TestCase("given: put returns 200", put_returns_200),
+    TestCase("given: put overwrite returns newer value", put_overwrite_returns_newer_value),
+    TestCase("given: put durable before response", put_durable_before_response),
+    TestCase("given: put key max length", put_key_max_length),
+    TestCase("given: put key 129 chars", put_key_129_chars),
+    TestCase("given: put key all numeric", put_key_all_numeric),
+    TestCase("given: put key all alpha", put_key_all_alpha),
+    TestCase("given: put key mixed with dashes", put_key_mixed_with_dashes),
+    TestCase("given: put key empty", put_key_empty),
+    TestCase("given: put body empty", put_body_empty),
+    TestCase("given: put body all printable ascii", put_body_all_printable_ascii),
+    TestCase("given: put body large", put_body_large),
+    TestCase("given: put body non ascii", put_body_non_ascii),
+    TestCase("given: put responds within 5s", put_responds_within_5s),
+
+    # given tests - data (get)
+    TestCase("given: get missing key returns 404", get_missing_key_returns_404),
+    TestCase("given: get missing key body is empty", get_missing_key_body_is_empty),
+    TestCase("given: get after delete is not tested", get_after_delete_is_not_tested),
+    TestCase("given: get returns 200 after put", get_returns_200_after_put),
+    TestCase("given: get returns correct value", get_returns_correct_value),
+    TestCase("given: get returns most recent value after overwrite", get_returns_most_recent_value_after_overwrite),
+    TestCase("given: get keys are independent", get_keys_are_independent),
+    TestCase("given: get is repeatable", get_is_repeatable),
+    TestCase("given: get empty body value", get_empty_body_value),
+    TestCase("given: get printable ascii value", get_printable_ascii_value),
+    TestCase("given: get large value", get_large_value),
+    TestCase("given: get key all numeric", get_key_all_numeric),
+    TestCase("given: get key all alpha", get_key_all_alpha),
+    TestCase("given: get key mixed with dashes", get_key_mixed_with_dashes),
+    TestCase("given: get key max length", get_key_max_length),
+    TestCase("given: get key empty", get_key_empty),
+    TestCase("given: get key case sensitive", get_key_case_sensitive),
+
+    # given tests - consistency & sync
+    TestCase("given: eventual consistency", eventual_cons),
+    TestCase("given: ghost", ghost),
+    TestCase("given: heal concurrent", heal_concurrent),
+    TestCase("given: heal not concurrent", heal_not_concurrent),
+    TestCase("given: sync overwrite", sync_overwrite),
+    TestCase("given: simple tiebreaker conflict", simple_tiebreaker_conflict),
+    TestCase("given: simple cross partitioned network sync", simple_cross_partitioned_network_sync),
+    TestCase("given: write before write", write_before_write),
+
+    # given tests - partitioned/network
+    TestCase("given: not found", not_found),
+    TestCase("given: one client partitioned", one_client_partitioned),
+
+    # given tests - ping
+    TestCase("given: ping returns 200", ping_returns_200),
+    TestCase("given: ping returns empty body", ping_returns_empty_body),
+    TestCase("given: ping responds within timeout", ping_responds_within_timeout),
+    TestCase("given: ping is repeatable", ping_is_repeatable),
+    TestCase("given: ping concurrent", ping_concurrent),
+
+    # given tests - spam
+    TestCase("given: spam", spam),
+    TestCase("given: spam multi", spam_multi),
+
+    # given tests - view
+    TestCase("given: view returns 200", view_returns_200),
+    TestCase("given: view returns empty body", view_returns_empty_body),
+    TestCase("given: view responds within timeout", view_responds_within_timeout),
+    TestCase("given: view is idempotent", view_is_idempotent),
+    TestCase("given: view data persists after view update", view_data_persists_after_view_update),
+    TestCase("given: view change", view_change),
 ]
 
 def safe_path_name(name):

@@ -2,10 +2,10 @@
 # https://discord.com/channels/1488457106246996070/1494440825579634970/1498058646263693475
 # Adapted by Claude
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture
-from provided_tests.utils.kvs_multi_client import KVSMultiClient
-from provided_tests.utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture
+from ...utils.kvs_multi_client import KVSMultiClient
+from ...utils.util import Logger
 
 
 def heal_concurrent(conductor: ClusterConductor, dir, log: Logger):

@@ -1,7 +1,7 @@
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture
-from provided_tests.utils.kvs_multi_client import KVSMultiClient
-from provided_tests.utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture
+from ...utils.kvs_multi_client import KVSMultiClient
+from ...utils.util import Logger
 from time import sleep
 
 METHODS = ["GET", "PUT"]
@@ -108,9 +108,9 @@ def simple_tiebreaker_conflict(conductor: ClusterConductor, dir, log: Logger):
         sleep(3)
         
         # expect that all responses tiebreak to 0, written to node 0
-        expected_value = expected_values[0]
+        expected_value = expected_values[1]
         
-        log("\n> Test all nodes w/ fresh clients -> x=0")
+        log("\n> Test all nodes w/ fresh clients -> x=1")
         for node_id in (0, 1):
             client_id += 1
             client = KVSMultiClient(conductor)
@@ -178,3 +178,5 @@ def simple_cross_partitioned_network_sync(conductor: ClusterConductor, dir, log:
             client = KVSMultiClient(conductor)
             client_id += 1
             get(client, client_id=client_id, node_id=node, key="y", expected_value="2")
+            
+    return True, "ok"

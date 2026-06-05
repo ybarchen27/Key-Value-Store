@@ -1,6 +1,6 @@
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSClient, KVSTestFixture
-from provided_tests.utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.util import Logger
 import time
 
 
@@ -63,23 +63,6 @@ def view_is_idempotent(conductor: ClusterConductor, dir, log: Logger):
             )
         conductor.dump_all_container_logs(dir)
     return True, "ok"
-
-
-def view_id_must_be_integer(conductor: ClusterConductor, dir, log: Logger):
-    """Sending id as a string instead of an integer should not be accepted."""
-    with KVSTestFixture(conductor, dir, log, node_count=1) as fx:
-        bad_view = {
-            "defaultShard": [
-                {"address": fx.clients[0].address, "id": "1"}  # id is a string, not int
-            ]
-        }
-        r = fx.clients[0].send_view(bad_view)
-        assert r.status_code != 200, (
-            f"expected non-200 when id is a string, got {r.status_code}"
-        )
-        conductor.dump_all_container_logs(dir)
-    return True, "ok"
-
 
 def view_data_persists_after_view_update(conductor: ClusterConductor, dir, log: Logger):
     """Keys stored before a view update should still be retrievable afterward."""

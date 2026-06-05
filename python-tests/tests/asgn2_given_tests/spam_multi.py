@@ -1,6 +1,6 @@
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSClient, KVSTestFixture
-from provided_tests.utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.util import Logger
 import asyncio
 import aiohttp
 

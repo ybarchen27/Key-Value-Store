@@ -1,10 +1,10 @@
 # Based on a lamport diagram from section
 # Adapted from TypeScript by Claude
 
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSTestFixture
-from provided_tests.utils.kvs_multi_client import KVSMultiClient
-from provided_tests.utils.util import Logger
+from ...utils.containers import ClusterConductor
+from ...utils.kvs_api import KVSTestFixture
+from ...utils.kvs_multi_client import KVSMultiClient
+from ...utils.util import Logger
 
 
 def one_client_partitioned(conductor: ClusterConductor, dir, log: Logger):
