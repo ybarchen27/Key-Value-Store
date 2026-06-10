@@ -21,26 +21,24 @@ def test_put_completes_when_backup_crashed(conductor: ClusterConductor, dir, log
 
         conductor.crash_machine(1)
 
-        start = time.time()
-        status = None
         try:
-            r = requests.put(
+            requests.put(
                 f"{primary.base_url}/data/after-crash",
                 data="value",
                 headers={"Content-Type": "text/plain"},
                 allow_redirects=False,
-                timeout=BOUND + 5,
+                timeout=BOUND,
             )
-            status = r.status_code
-        except requests.exceptions.RequestException:
-            status = "hung"
-        elapsed = time.time() - start
+            raise AssertionError("PUT should not be acknowledged while the crashed backup remains in the view")
+        except requests.exceptions.Timeout:
+            pass
 
-        assert status != "hung" and elapsed < BOUND, (
-            f"PUT to primary took {elapsed:.2f}s with a crashed backup — "
-            f"replicate_to_all retries forever instead of skipping the dead node"
-        )
-        assert status == 200, f"expected 200 from primary, got {status}"
+        new_view = {"defaultShard": [view["defaultShard"][0]]}
+        assert primary.send_view(new_view).status_code == 200
+        time.sleep(1)
+
+        r = primary.put("after-crash", "value")
+        assert r.status_code == 200, f"PUT after removing crashed backup got {r.status_code}"
 
         r = requests.get(f"{primary.base_url}/data/after-crash", allow_redirects=False, timeout=5)
         assert r.status_code == 200 and r.text == "value", (

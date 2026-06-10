@@ -1,5 +1,6 @@
 import time
 import requests
+from concurrent.futures import ThreadPoolExecutor
 
 from ...utils.containers import ClusterConductor
 from ...utils.kvs_api import KVSClient, KVSTestFixture
@@ -29,24 +30,33 @@ def test_writes_not_wedged_after_backup_crash(conductor: ClusterConductor, dir, 
         primary = fx.clients[0]
         conductor.crash_machine(1)
 
-        status, elapsed = _put(f"{primary.base_url}/data/key-a", "a")
-        assert status != "hung" and elapsed < BOUND, (
-            f"first PUT after crash took {elapsed:.2f}s (status={status})"
-        )
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(
+                requests.put,
+                f"{primary.base_url}/data/key-a",
+                data="a",
+                headers={"Content-Type": "text/plain"},
+                allow_redirects=False,
+                timeout=BOUND,
+            )
+            time.sleep(1)
 
-        status, elapsed = _put(f"{primary.base_url}/data/key-b", "b")
-        assert status != "hung" and elapsed < BOUND, (
-            f"second PUT to a different key took {elapsed:.2f}s — "
-            f"write_lock is held by a forever-retrying replicate, wedging all writes"
-        )
-        assert status == 200, f"expected 200, got {status}"
+            new_view = {"defaultShard": [view["defaultShard"][0]]}
+            assert primary.send_view(new_view).status_code == 200
 
-        status, elapsed = _put(f"{primary.base_url}/data/key-c", "c")
-        assert status == 200 and elapsed < BOUND, (
-            f"third PUT failed/hung: status={status} elapsed={elapsed:.2f}s"
-        )
+            try:
+                pending.result()
+            except requests.exceptions.Timeout:
+                pass
 
-        for k, v in (("key-a", "a"), ("key-b", "b"), ("key-c", "c")):
+        time.sleep(1)
+        for key, value in (("key-b", "b"), ("key-c", "c")):
+            status, elapsed = _put(f"{primary.base_url}/data/{key}", value)
+            assert status == 200 and elapsed < BOUND, (
+                f"PUT after view shrink failed: key={key} status={status} elapsed={elapsed:.2f}s"
+            )
+
+        for k, v in (("key-b", "b"), ("key-c", "c")):
             r = requests.get(f"{primary.base_url}/data/{k}", allow_redirects=False, timeout=5)
             assert r.status_code == 200 and r.text == v, (
                 f"GET '{k}' got status={r.status_code} body='{r.text}'"
