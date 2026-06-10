@@ -279,24 +279,6 @@ class Handler(BaseHTTPRequestHandler):
                 redirect_to_primary(self)
                 return
 
-<<<<<<< HEAD
-            if key not in store: 
-                self.send_response(404) #return 404 error
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-            else:
-                value = store[key]
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(value)))
-                self.end_headers()
-                self.wfile.write(value)
-                return
-            
-        self.send_response(404)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-=======
             with state_lock:
                 value = store.get(key)
             if value is None:
@@ -310,7 +292,6 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(value)
             return
->>>>>>> 462c22c36099dbe56f9709c9303764ea3e94dc16
     
     def do_PUT(self):
         global view, shards, view_epoch
