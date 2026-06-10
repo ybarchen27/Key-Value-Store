@@ -1,59 +1,54 @@
-import time
-import requests
 from ...utils.containers import ClusterConductor
-from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.kvs_api import KVSTestFixture
+from ...utils.redirect_client import RedirectAwareClient
 from ...utils.util import Logger
 
 
 def test_get_put_after_isolating(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=3) as fx:
-        view = conductor.get_view()
-        fx.broadcast_view(view)
-        time.sleep(1)
+        clients = [RedirectAwareClient(c.base_url, conductor) for c in fx.clients]
+        fx.broadcast_view(conductor.get_view())
 
-        primary_client = fx.clients[0]
+        r = clients[0].put("before", "old-primary")
+        assert r.status_code == 200, f"initial PUT: expected 200, got {r.status_code}"
 
-        r = primary_client.put("shared", "v1")
-        assert r.status_code == 200, f"initial put failed: {r.status_code}"
-
-        backup_url = fx.clients[1].base_url
-        r = requests.get(f"{backup_url}/data/shared", allow_redirects=False, timeout=5)
-        assert r.status_code == 307, (
-            f"backup should redirect reads to primary, got {r.status_code}"
-        )
-
-        conductor.crash_machine(2)
-
-        start = time.time()
-        r = primary_client.put("shared", "v2", timeout=3.0)
-        elapsed = time.time() - start
-        assert r.status_code != 200 or elapsed >= 2.5, (
-            f"primary acked a write ({r.status_code} in {elapsed:.2f}s) it could "
-            f"not replicate to the still-in-view node 2"
-        )
-
-        new_view = {
+        # Isolate the old primary, then exclude it from the surviving view.
+        conductor.partition([0], "isolated")
+        surviving_view = {
             "defaultShard": [
-                n for n in conductor.get_view()["defaultShard"] if n["id"] != 2
+                conductor.get_node(1).get_view(),
+                conductor.get_node(2).get_view(),
             ]
         }
-        fx.send_view(0, new_view)
-        fx.send_view(1, new_view)
-        time.sleep(1)
+        for i in (1, 2):
+            r = fx.clients[i].send_view(surviving_view)
+            assert r.status_code == 200, (
+                f"node {i} view update: expected 200, got {r.status_code}"
+            )
 
-        r = primary_client.put("shared", "final")
-        assert r.status_code == 200, f"post-recovery put failed: {r.status_code}"
-        r = primary_client.get("shared")
-        assert r.status_code == 200 and r.text == "final", (
-            f"post-recovery read wrong: status={r.status_code} body='{r.text}'"
+        for i in (1, 2):
+            r = clients[i].get("before")
+            assert r.status_code == 200, (
+                f"GET existing key from node {i}: expected 200, got {r.status_code}"
+            )
+            assert r.text == "old-primary", (
+                f"GET existing key from node {i}: got {r.text!r}"
+            )
+
+        # Send through node 2 to exercise redirecting to the promoted primary.
+        r = clients[2].put("after", "new-primary", timeout=5)
+        assert r.status_code == 200, (
+            f"PUT after isolating old primary: expected 200, got {r.status_code}"
         )
 
-        r = requests.get(f"{fx.clients[1].base_url}/internal/keys", timeout=5)
-        assert r.status_code == 200, f"backup internal/keys failed: {r.status_code}"
-        assert r.json().get("shared") == "final", (
-            f"backup missing latest value: {r.json().get('shared')}"
-        )
+        for i in (1, 2):
+            r = clients[i].get("after")
+            assert r.status_code == 200, (
+                f"GET new key from node {i}: expected 200, got {r.status_code}"
+            )
+            assert r.text == "new-primary", (
+                f"GET new key from node {i}: got {r.text!r}"
+            )
 
         conductor.dump_all_container_logs(dir)
-
     return True, "ok"

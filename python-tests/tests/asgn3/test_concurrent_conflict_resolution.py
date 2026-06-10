@@ -1,58 +1,69 @@
 import time
-import threading
-import requests
+from concurrent.futures import ThreadPoolExecutor
+
 from ...utils.containers import ClusterConductor
-from ...utils.kvs_api import KVSClient, KVSTestFixture
+from ...utils.kvs_api import KVSTestFixture, REQUEST_TIMEOUT_STATUS_CODE
 from ...utils.util import Logger
 
 
 def test_concurrent_conflict_resolution(conductor: ClusterConductor, dir, log: Logger):
     with KVSTestFixture(conductor, dir, log, node_count=3) as fx:
-        view = conductor.get_view()
-        fx.broadcast_view(view)
-        time.sleep(1)
+        fx.broadcast_view(conductor.get_view())
+        client_a, client_b, client_c = fx.clients
 
-        primary_client = fx.clients[0]
+        r = client_a.put("conflict", "baseline")
+        assert r.status_code == 200, f"baseline PUT: expected 200, got {r.status_code}"
 
-        results = {}
-        lock = threading.Lock()
+        # A's next write reaches C but cannot complete because B is isolated.
+        conductor.partition([1], "isolated-b")
 
-        def writer(idx):
-            c = KVSClient(primary_client.base_url)
-            r = c.put("contested", f"writer-{idx}")
-            with lock:
-                results[idx] = r.status_code
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(
+                client_a.put, "conflict", "old-primary-write", 5
+            )
+            time.sleep(1)
 
-        threads = [threading.Thread(target=writer, args=(i,)) for i in range(10)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+            # Promote B while A's write is still pending. C has now observed
+            # the partial write from A and must accept B's acknowledged write.
+            conductor.partition([1, 2], "new-view")
+            view_bc = {
+                "defaultShard": [
+                    conductor.get_node(1).get_view(),
+                    conductor.get_node(2).get_view(),
+                ]
+            }
+            for client in (client_b, client_c):
+                r = client.send_view(view_bc)
+                assert r.status_code == 200, (
+                    f"view {{B,C}} update: expected 200, got {r.status_code}"
+                )
 
-        ok = [i for i, sc in results.items() if sc == 200]
-        assert ok, f"no concurrent write succeeded: {results}"
-
-        time.sleep(1)
-
-        r = primary_client.get("contested")
-        assert r.status_code == 200, f"read after concurrent writes: {r.status_code}"
-        winner = r.text
-        assert winner.startswith("writer-"), f"unexpected value '{winner}'"
-
-        for _ in range(3):
-            r = primary_client.get("contested")
-            assert r.status_code == 200 and r.text == winner, (
-                f"value not stable: got '{r.text}', expected '{winner}'"
+            r = client_b.put("conflict", "acknowledged-winner")
+            assert r.status_code == 200, (
+                f"new primary PUT: expected 200, got {r.status_code}"
             )
 
-        for i in range(len(view["defaultShard"])):
-            r = requests.get(f"{fx.clients[i].base_url}/internal/keys", timeout=5)
-            assert r.status_code == 200, f"node {i} internal/keys failed: {r.status_code}"
-            stored = r.json()
-            assert stored.get("contested") == winner, (
-                f"node {i} stored '{stored.get('contested')}', expected '{winner}'"
+            old_result = pending.result()
+            assert old_result.status_code == REQUEST_TIMEOUT_STATUS_CODE, (
+                "old primary's incomplete PUT should time out, "
+                f"got {old_result.status_code}"
             )
+
+        # A direct singleton view proves C stored the winning value locally.
+        node_c_only = {"defaultShard": [conductor.get_node(2).get_view()]}
+        r = client_c.send_view(node_c_only)
+        assert r.status_code == 200, (
+            f"node C singleton view: expected 200, got {r.status_code}"
+        )
+
+        r = client_c.get("conflict")
+        assert r.status_code == 200, (
+            f"GET from conflict receiver: expected 200, got {r.status_code}"
+        )
+        assert r.text == "acknowledged-winner", (
+            "last acknowledged write was lost during conflict resolution: "
+            f"got {r.text!r}"
+        )
 
         conductor.dump_all_container_logs(dir)
-
     return True, "ok"

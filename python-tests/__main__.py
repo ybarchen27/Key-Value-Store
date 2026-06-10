@@ -49,6 +49,7 @@ from .tests.asgn3.test_put_view_endpoint import test_put_view_installs_direct_vi
 from .tests.asgn3.test_put_view_endpoint import test_put_view_rejects_malformed_body
 from .tests.asgn3.test_put_view_endpoint import test_put_view_updates_primary_after_view_change
 from .tests.asgn3.test_replicate_blocks_until_view_change import test_replicate_blocks_until_view_change
+from .tests.asgn3.test_remove_node_then_add_back import test_remove_node_then_add_back
 from .tests.asgn3.test_sequential_write_rejection import test_sequential_write_rejection
 from .tests.asgn3.test_sequential_writes_return_latest import test_sequential_writes_return_latest
 from .tests.asgn3.test_stress import test_stress
@@ -109,6 +110,7 @@ tests = [
     TestCase("test PUT view updates primary after view change", test_put_view_updates_primary_after_view_change),
     TestCase("test put replicates to backup", test_put_replicates_to_backup),
     TestCase("test replicate blocks until view change", test_replicate_blocks_until_view_change),
+    TestCase("test remove node then add back", test_remove_node_then_add_back),
     TestCase("test sequential write rejection", test_sequential_write_rejection),
     TestCase("test sequential writes return latest", test_sequential_writes_return_latest),
     TestCase("test stress", test_stress),

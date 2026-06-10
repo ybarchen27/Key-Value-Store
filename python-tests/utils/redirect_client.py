@@ -1,8 +1,8 @@
 # written by Claude
 
 import requests
-from provided_tests.utils.containers import ClusterConductor
-from provided_tests.utils.kvs_api import KVSClient, DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
+from .containers import ClusterConductor
+from .kvs_api import KVSClient, DEFAULT_TIMEOUT, REQUEST_TIMEOUT_STATUS_CODE
 
 
 class RedirectAwareClient(KVSClient):

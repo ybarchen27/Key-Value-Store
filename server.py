@@ -75,6 +75,17 @@ def ping_node(address, timeout = 0.3):
     except Exception:
         return False
 
+def sync_store_from(node):
+    req = urllib.request.Request(
+        f"http://{node['address']}/internal/keys",
+        method="GET"
+    )
+    with urllib.request.urlopen(req, timeout=2) as resp:
+        payload = json.loads(resp.read().decode())
+        with write_lock:
+            for key, value in payload.items():
+                store[key] = value.encode()
+
 class Handler(BaseHTTPRequestHandler):
     
     def do_GET(self):
@@ -139,19 +150,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             
-            if not store:
+            # Existing replicas may be stale after being removed and later
+            # re-added. Backups refresh from the current primary on every view
+            # install instead of syncing only when their store is empty.
+            primary = primary_node()
+            if primary is not None and primary["id"] != my_id:
+                try:
+                    sync_store_from(primary)
+                except Exception:
+                    pass
+            elif not store:
+                # A brand-new lowest-ID node becomes primary immediately, so
+                # bootstrap it from any reachable replica in the new view.
                 for node in view:
                     if node["id"] == my_id:
                         continue
                     try:
-                        req = urllib.request.Request(
-                            f"http://{node['address']}/internal/keys",
-                            method="GET"
-                        )
-                        with urllib.request.urlopen(req, timeout=2) as resp:
-                            payload = json.loads(resp.read().decode())
-                            for k, v in payload.items():
-                                store[k] = v.encode()
+                        sync_store_from(node)
                         break
                     except Exception:
                         continue
