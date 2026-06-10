@@ -1,21 +1,33 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-import json, os, urllib.request, time, hashlib, threading
-store = {} # A global dictionary to store key-value pairs
+import hashlib
+import json
+import os
+import threading
+import time
+import urllib.request
+
+store = {}
+versions = {}
 # it extracts the environment variable from the container to used as the ID for each replica
 my_id = int(os.environ.get("NODE_IDENTIFIER", "0"))
 # It used to keep track a list of known servers
 view = []
 write_lock = threading.Lock()
+state_lock = threading.RLock()
 shards = {}
+logical_clock = 0
+view_epoch = 0
 # Consistent hashing functions
 
 VIRTUAL_NODES = 100
 
 # Constructs a ring of a 100 shards and returns them via list of (token, shard_id)
-def _build_ring():
+def _build_ring(shard_map=None):
+    if shard_map is None:
+        shard_map = shards
     ring = []
-    for shard_id in shards:
+    for shard_id in shard_map:
         for i in range(VIRTUAL_NODES):
             token = hashlib.md5(f"{shard_id}:{i}".encode()).hexdigest()
             ring.append((token, shard_id))
@@ -23,15 +35,20 @@ def _build_ring():
     return ring
 
 # Hashes a key and iterates it through the ring until it's shard_id is found
-def shard_for_key(key):
-    if not shards:
+def shard_for_key_on_ring(key, ring):
+    if not ring:
         return None
-    ring = _build_ring()
     key_hash = hashlib.md5(key.encode()).hexdigest()
     for token, shard_id in ring:
         if key_hash <= token:
             return shard_id
     return ring[0][1]  # wrap-around
+
+
+def shard_for_key(key, shard_map=None):
+    if shard_map is None:
+        shard_map = shards
+    return shard_for_key_on_ring(key, _build_ring(shard_map))
  
 # helps the node find which shard it is in by seraching for it's id in shards
 def my_shard_id():
@@ -48,20 +65,111 @@ def primary_of_shard(shard_id):
         return None
     return min(nodes, key=lambda n: n["id"])
 
-def nodes_from_shards(*shard_maps):
-    nodes_by_id = {}
-    for shard_map in shard_maps:
-        for nodes in shard_map.values():
-            for node in nodes:
-                nodes_by_id[node["id"]] = node
-    return list(nodes_by_id.values())
-
-
 # Helper functions
 # # it builds a http request object and doing the send operation, if no response send back within 2 sec, system will failed.
-def send(method, url, body=b"", headers={}):
+def send(method, url, body=b"", headers=None, timeout=2):
+    if headers is None:
+        headers = {}
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
-    return urllib.request.urlopen(req, timeout=2)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def next_version():
+    global logical_clock
+    with state_lock:
+        logical_clock += 1
+        return (logical_clock, my_id)
+
+
+def apply_record(key, value, version):
+    global logical_clock
+    version = tuple(version)
+    with state_lock:
+        logical_clock = max(logical_clock, version[0])
+        if version < versions.get(key, (-1, -1)):
+            return False
+        store[key] = value
+        versions[key] = version
+        return True
+
+
+def encode_records(records):
+    payload = {
+        key: {
+            "value": value.decode("ascii"),
+            "version": list(version),
+        }
+        for key, (value, version) in records.items()
+    }
+    return json.dumps({"records": payload}).encode()
+
+
+def send_records(node, records, timeout=2):
+    if not records:
+        return True
+    if node["id"] == my_id:
+        accepted = True
+        for key, (value, version) in records.items():
+            accepted = apply_record(key, value, version) and accepted
+        return accepted
+
+    body = encode_records(records)
+    headers = {
+        "Content-Type": "application/json",
+        "Content-Length": str(len(body)),
+    }
+    try:
+        response = send(
+            "PUT",
+            f"http://{node['address']}/internal/bulk",
+            body,
+            headers,
+            timeout=timeout,
+        )
+        accepted = response.headers.get("X-Records-Accepted", "true")
+        return response.status == 200 and accepted.lower() == "true"
+    except Exception:
+        return None
+
+
+def migration_coordinator(old_nodes, new_shards):
+    new_ids = {
+        node["id"]
+        for nodes in new_shards.values()
+        for node in nodes
+    }
+    survivors = [node for node in old_nodes if node["id"] in new_ids]
+    if not survivors:
+        return None
+    return min(survivors, key=lambda node: node["id"])
+
+
+def replicate_in_current_view(key, value, version):
+    while True:
+        epoch = view_epoch
+        target_shard = shard_for_key(key)
+        members = list(shards.get(target_shard, []))
+        if not members:
+            return False
+
+        all_replicated = True
+        for node in members:
+            if node["id"] == my_id:
+                continue
+            result = send_records(node, {key: (value, version)}, timeout=0.5)
+            if result is False:
+                all_replicated = False
+            elif result is None:
+                all_replicated = False
+
+        if view_epoch != epoch:
+            continue
+        if all_replicated:
+            if any(node["id"] == my_id for node in members):
+                if not apply_record(key, value, version):
+                    return False
+            return True
+        time.sleep(0.1)
 
 # it helps to decide primary node for the operation, which the node with the smallest id will be primary node
 def primary_node():
@@ -124,7 +232,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         elif self.path == "/internal/keys": #new internal keys
-            body = json.dumps({k: v.decode() for k, v in store.items()}).encode()
+            with state_lock:
+                snapshot = dict(store)
+            body = json.dumps({k: v.decode() for k, v in snapshot.items()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -157,10 +267,6 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_response(500)
                         self.end_headers()
                         return
-                    if not ping_node(ln["address"]):
-                        self.send_response(503)
-                        self.end_headers()
-                        return
                     self.send_response(307)
                     self.send_header("Content-Length", "0")
                     self.send_header("Location", f"http://{ln['address']}{self.path}")
@@ -172,21 +278,22 @@ class Handler(BaseHTTPRequestHandler):
                 redirect_to_primary(self)
                 return
 
-            if key not in store: 
+            with state_lock:
+                value = store.get(key)
+            if value is None:
                 self.send_response(404) #return 404 error
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            else:
-                value = store[key]
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(value)))
-                self.end_headers()
-                self.wfile.write(value)
-                return
+
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(value)))
+            self.end_headers()
+            self.wfile.write(value)
+            return
     
     def do_PUT(self):
-        global view, shards
+        global view, shards, view_epoch
         if self.path == "/view": #if messge is empty
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -196,12 +303,31 @@ class Handler(BaseHTTPRequestHandler):
                 if "view" in data:
                     data = data["view"]
 
+                if not isinstance(data, dict):
+                    raise ValueError("view must be a shard map")
+                for nodes in data.values():
+                    if not isinstance(nodes, list):
+                        raise ValueError("shard members must be lists")
+                    for node in nodes:
+                        if (
+                            not isinstance(node, dict)
+                            or not isinstance(node.get("id"), int)
+                            or not isinstance(node.get("address"), str)
+                        ):
+                            raise ValueError("invalid node")
+
                 old_shards = {
                     shard_id: [node.copy() for node in nodes]
                     for shard_id, nodes in shards.items()
                 }
+                old_ring = _build_ring(old_shards)
+                with state_lock:
+                    old_store = dict(store)
+                    old_versions = dict(versions)
 
                 shards = data
+                new_ring = _build_ring(shards)
+                view_epoch += 1
                 view = []
                 for nodes in shards.values():
                     if any(n["id"] == my_id for n in nodes):
@@ -212,54 +338,47 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            
-            collected_store = dict(store)
-            for node in nodes_from_shards(old_shards, shards):
-                if node["id"] == my_id:
-                    continue
-                try:
-                    req = urllib.request.Request(
-                        f"http://{node['address']}/internal/keys",
-                        method="GET"
-                    )
-                    with urllib.request.urlopen(req, timeout=2) as resp:
-                        payload = json.loads(resp.read().decode())
-                    collected_store.update({k: v.encode() for k, v in payload.items()})
-                except Exception:
-                    pass
 
+            batches = {}
+            for old_shard_id, old_nodes in old_shards.items():
+                coordinator = migration_coordinator(old_nodes, shards)
+                if coordinator is not None and coordinator["id"] != my_id:
+                    continue
+
+                old_member_ids = {node["id"] for node in old_nodes}
+                for key, value in old_store.items():
+                    if shard_for_key_on_ring(key, old_ring) != old_shard_id:
+                        continue
+
+                    new_shard_id = shard_for_key_on_ring(key, new_ring)
+                    if new_shard_id is None:
+                        continue
+
+                    if new_shard_id != old_shard_id:
+                        recipients = shards.get(new_shard_id, [])
+                    else:
+                        recipients = [
+                            node
+                            for node in shards.get(new_shard_id, [])
+                            if node["id"] not in old_member_ids
+                        ]
+
+                    record = (value, old_versions.get(key, (0, my_id)))
+                    for node in recipients:
+                        batches.setdefault(node["id"], (node, {}))[1][key] = record
+
+            for node, records in batches.values():
+                send_records(node, records)
 
             current_shard = my_shard_id()
-            filtered_store = {}
-            if current_shard is not None:
-                for key, value in collected_store.items():
-                    if shard_for_key(key) == current_shard:
-                        filtered_store[key] = value
-
-            old_store = dict(store)
-
-            store.clear()
-            store.update(filtered_store)
-
-            if current_shard is not None:
-                push_headers = {}
-                for key, value in old_store.items():
-                    target = shard_for_key(key)
-                    if target == current_shard:
-                        continue
-                    p = primary_of_shard(target)
-                    if p is None or p["id"] == my_id:
-                        continue
-                    push_headers = {
-                        "Content-Type": "text/plain",
-                        "Content-Length": str(len(value))
-                    }
-                    try:
-                        send("PUT", f"http://{p['address']}/internal/replicate/{key}",
-                             value, push_headers)
-                    except Exception:
-                        pass
-
+            with state_lock:
+                for key in list(store):
+                    if (
+                        current_shard is None
+                        or shard_for_key_on_ring(key, new_ring) != current_shard
+                    ):
+                        del store[key]
+                        versions.pop(key, None)
 
             self.send_response(200) # just send a response
             self.send_header("Content-Length", "0")
@@ -292,11 +411,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
-                if not ping_node(p["address"]):
-                    self.send_response(503)
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return
                 self.send_response(307)
                 self.send_header("Content-Length", "0")
                 self.send_header("Location", f"http://{p['address']}{self.path}")
@@ -321,37 +435,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Location", f"http://{p['address']}{self.path}")
                 self.end_headers()
                 return
-            
+
             with write_lock:
-                members = shards[target_shard]
-                pending = {n["id"] for n in members if n["id"] != my_id}
-
-                headers = {
-                    "Content-Type": "text/plain",
-                    "Content-Length": str(len(value))
-                }
-
-                while pending:
-                    for node in list(members):
-                        if node["id"] not in pending:
-                            continue
-                        if not ping_node(node["address"]):
-                            pending.discard(node["id"])
-                            continue
-
-                        try:
-                            url = f"http://{node['address']}/internal/replicate/{key}"
-                            resp = send("PUT", url, value, headers)
-                            if resp.status == 200:
-                                pending.discard(node["id"])
-                        except Exception:
-                            pass
-                    if pending:
-                        time.sleep(0.1)
-
-                store[key] = value
+                version = next_version()
+                if not replicate_in_current_view(key, value, version):
+                    self.send_response(503)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
 
             self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif self.path == "/internal/bulk":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                records = payload["records"]
+                accepted = True
+                for key, record in records.items():
+                    accepted = apply_record(
+                        key,
+                        record["value"].encode("ascii"),
+                        tuple(record["version"]),
+                    ) and accepted
+            except Exception:
+                self.send_response(400)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            self.send_response(200)
+            self.send_header("X-Records-Accepted", str(accepted).lower())
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -361,8 +477,9 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0))
             # it extracts the values linked to the key based on the length we extracted
             value = self.rfile.read(length)
-
-            store[key] = value
+            counter = int(self.headers.get("X-Version-Counter", "0"))
+            node_id = int(self.headers.get("X-Version-Node", str(my_id)))
+            apply_record(key, value, (counter, node_id))
 
             self.send_response(200)
             self.send_header("Content-Length", "0")
@@ -376,5 +493,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     # It lets the server handle multiple requests at once
-    server = ThreadingHTTPServer(("0.0.0.0", 8081), Handler)
+    port = int(os.environ.get("PORT", "8081"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.serve_forever()
