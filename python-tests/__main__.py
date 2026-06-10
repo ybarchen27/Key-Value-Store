@@ -70,6 +70,10 @@ from .tests.asgn2.kvs_grow import kvs_grow
 from .tests.asgn2.max_availability import max_availability
 from .tests.asgn2.tricky_causal import tricky_causal
 from .tests.asgn2.cc_stress_test_partitioned import cc_stress_test_partitioned
+from .tests.asgn2.partitioned_ordering_regressions import (
+    same_replica_divergent_history_latest_wins,
+    two_sided_partitioned_causal_stress,
+)
 
 #asgn2_given
 
@@ -167,6 +171,14 @@ tests = [
     TestCase("asgn2: max availability", max_availability),
     TestCase("asgn2: tricky causal", tricky_causal),
     TestCase("asgn2: cc stress test partitioned", cc_stress_test_partitioned),
+    TestCase(
+        "asgn2: same replica divergent history latest wins",
+        same_replica_divergent_history_latest_wins,
+    ),
+    TestCase(
+        "asgn2: two sided partitioned causal stress",
+        two_sided_partitioned_causal_stress,
+    ),
 
     # given tests - causal
     TestCase("given: causal consistency", causal_cons),

@@ -191,7 +191,21 @@ def entry_total_order_compare(a, b):
         if a["node"] > b["node"]:
             return 1
         return 0
-    # if concurrent, just tie-break by node_id
+    # A replica must order concurrent writes it processes by processing order.
+    # For versions created by the same replica, its own vector-clock component
+    # is the monotonic local sequence number, even when the clients brought
+    # different remote histories that make the full clocks concurrent.
+    if a["node"] == b["node"]:
+        node_id = int(a["node"])
+        a_counter = normalize_vc(a["vc"]).get(node_id, 0)
+        b_counter = normalize_vc(b["vc"]).get(node_id, 0)
+        if a_counter < b_counter:
+            return -1
+        if a_counter > b_counter:
+            return 1
+        return 0
+
+    # Concurrent writes from different replicas use node id as the tiebreaker.
     if a["node"] < b["node"]:
         return -1
     if a["node"] > b["node"]:
