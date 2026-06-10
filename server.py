@@ -137,6 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                 # if no view yet, just make it check the key, if not exist, return 404
                 if key not in store:
                     self.send_response(404)
+                    self.send_header("Content-Length", "0") 
                     self.end_headers()
                     return
 
@@ -184,6 +185,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(value)
                 return
+            
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
     
     def do_PUT(self):
         global view, shards
