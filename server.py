@@ -16,6 +16,7 @@ view = []
 write_lock = threading.Lock()
 state_lock = threading.RLock()
 shards = {}
+ring = []
 logical_clock = 0
 view_epoch = 0
 # Consistent hashing functions
@@ -47,18 +48,18 @@ def shard_for_key_on_ring(key, ring):
 
 def shard_for_key(key, shard_map=None):
     if shard_map is None:
-        shard_map = shards
+        return shard_for_key_on_ring(key, ring)
     return shard_for_key_on_ring(key, _build_ring(shard_map))
- 
-# helps the node find which shard it is in by seraching for it's id in shards
+
+# helps the node find which shard it is in by searching for it's id in shards
 def my_shard_id():
     for shard_id, nodes in shards.items():
         for node in nodes:
             if node["id"] == my_id:
                 return shard_id
     return None
- 
-# given a shard return node with the samllest id which will be the primary
+
+# given a shard return node with the smallest id which will be the primary
 def primary_of_shard(shard_id):
     nodes = shards.get(shard_id, [])
     if not nodes:
@@ -78,15 +79,15 @@ def next_version():
     global logical_clock
     with state_lock:
         logical_clock += 1
-        return (logical_clock, my_id)
+        return (view_epoch, logical_clock, my_id)
 
 
 def apply_record(key, value, version):
     global logical_clock
     version = tuple(version)
     with state_lock:
-        logical_clock = max(logical_clock, version[0])
-        if version < versions.get(key, (-1, -1)):
+        logical_clock = max(logical_clock, version[1])
+        if version < versions.get(key, (-1, -1, -1)):
             return False
         store[key] = value
         versions[key] = version
@@ -145,30 +146,31 @@ def migration_coordinator(old_nodes, new_shards):
 
 
 def replicate_in_current_view(key, value, version):
+    acked_ids = set()
     while True:
         epoch = view_epoch
         target_shard = shard_for_key(key)
         members = list(shards.get(target_shard, []))
-        if not members:
+        if not members or not any(n["id"] == my_id for n in members):
             return False
 
-        all_replicated = True
+        rejected = False
         for node in members:
-            if node["id"] == my_id:
+            if node["id"] == my_id or node["id"] in acked_ids:
                 continue
             result = send_records(node, {key: (value, version)}, timeout=0.5)
-            if result is False:
-                all_replicated = False
-            elif result is None:
-                all_replicated = False
+            if result is True:
+                acked_ids.add(node["id"])
+            elif result is False:
+                rejected = True
 
+        if rejected:
+            return False
         if view_epoch != epoch:
+            acked_ids.clear()
             continue
-        if all_replicated:
-            if any(node["id"] == my_id for node in members):
-                if not apply_record(key, value, version):
-                    return False
-            return True
+        if all(n["id"] == my_id or n["id"] in acked_ids for n in members):
+            return apply_record(key, value, version)
         time.sleep(0.1)
 
 # it helps to decide primary node for the operation, which the node with the smallest id will be primary node
@@ -177,7 +179,7 @@ def primary_node():
         return None
     return min(view, key=lambda n: n["id"])
 
-# it checks if the node is a primary node or not 
+# it checks if the node is a primary node or not
 def is_primary():
     ln = primary_node()
     return ln is not None and ln["id"] == my_id
@@ -223,10 +225,9 @@ class Handler(BaseHTTPRequestHandler):
         if length:
             self.rfile.read(length)
 
-    
     def do_GET(self):
         self.drain_body()
-        if self.path == "/ping": #if messge is empty
+        if self.path == "/ping": #if message is empty
             self.send_response(200) # just send a response
             self.send_header("Content-Length", "0") #tells client specifically that body is zero bytes
             self.end_headers()
@@ -241,31 +242,18 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        elif self.path.startswith("/data/"): #if messege contains data
+        elif self.path.startswith("/data/"): #if message contains data
             key = self.path[len("/data/"):] #get key from data
-            if not view:
-                # if no view yet, just make it check the key, if not exist, return 404
-                if key not in store:
-                    self.send_response(404)
-                    self.send_header("Content-Length", "0") 
-                    self.end_headers()
-                    return
 
-                value = store[key]
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(value)))
-                self.end_headers()
-                self.wfile.write(value)
-                return
-            
-            # So this whole code is if the ring consistents of mutiple shards make sure the node is in the correct shard
             if shards:
+                # So this whole code is if the ring consists of multiple shards make sure the node is in the correct shard
                 responsible_shard = shard_for_key(key)
                 if responsible_shard != my_shard_id():
                     # wrong shard: redirect node to the correct one
                     ln = primary_of_shard(responsible_shard)
                     if ln is None:
                         self.send_response(500)
+                        self.send_header("Content-Length", "0")
                         self.end_headers()
                         return
                     self.send_response(307)
@@ -274,28 +262,52 @@ class Handler(BaseHTTPRequestHandler):
                     self.end_headers()
                     return
 
+                if not is_primary(): #for strong consistency redirect to primary
+                    redirect_to_primary(self)
+                    return
 
-            if not is_primary(): #for strong consistency redirect to primary
-                redirect_to_primary(self)
+                # Read guard: if any shard peer is unreachable, we may be
+                # a deposed primary — refuse to serve potentially stale data
+                for node in view:
+                    if node["id"] != my_id and not ping_node(node["address"]):
+                        self.send_response(503)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+
+                with state_lock:
+                    value = store.get(key)
+                if value is None:
+                    self.send_response(404) #return 404 error
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(value)))
+                self.end_headers()
+                self.wfile.write(value)
                 return
 
-            with state_lock:
-                value = store.get(key)
-            if value is None:
-                self.send_response(404) #return 404 error
+            # if no view yet, just make it check the key, if not exist, return 404
+            if key not in store:
+                self.send_response(404)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-
+            value = store[key]
             self.send_response(200)
             self.send_header("Content-Length", str(len(value)))
             self.end_headers()
             self.wfile.write(value)
             return
-    
+
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_PUT(self):
-        global view, shards, view_epoch
-        if self.path == "/view": #if messge is empty
+        global view, shards, view_epoch, ring
+        if self.path == "/view": #if message is empty
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = self.rfile.read(length)
@@ -328,6 +340,8 @@ class Handler(BaseHTTPRequestHandler):
 
                 shards = data
                 new_ring = _build_ring(shards)
+                ring = new_ring
+
                 view_epoch += 1
                 view = []
                 for nodes in shards.values():
@@ -364,16 +378,47 @@ class Handler(BaseHTTPRequestHandler):
                             if node["id"] not in old_member_ids
                         ]
 
-                    record = (value, old_versions.get(key, (0, my_id)))
+                    record = (value, old_versions.get(key, (0, 0, my_id)))
                     for node in recipients:
                         batches.setdefault(node["id"], (node, {}))[1][key] = record
 
+            # Push any stranded keys this node is holding from a previous
+            # failed handoff (e.g. after a partitioned removal and re-heal)
+            my_old_shard = None
+            for sid, nodes in old_shards.items():
+                if any(n["id"] == my_id for n in nodes):
+                    my_old_shard = sid
+                    break
+
+            for key, value in old_store.items():
+                if shard_for_key_on_ring(key, old_ring) == my_old_shard:
+                    continue
+                new_shard_id = shard_for_key_on_ring(key, new_ring)
+                if new_shard_id is None:
+                    continue
+                new_owners = shards.get(new_shard_id, [])
+                if any(n["id"] == my_id for n in new_owners):
+                    continue
+                record = (value, old_versions.get(key, (0, 0, my_id)))
+                for node in new_owners:
+                    batches.setdefault(node["id"], (node, {}))[1][key] = record
+
+            failed_keys = set()
             for node, records in batches.values():
-                send_records(node, records)
+                result = send_records(node, records, timeout=1)
+                attempts = 0
+                while result is not True and attempts < 2:
+                    time.sleep(0.25)
+                    result = send_records(node, records, timeout=1)
+                    attempts += 1
+                if result is not True:
+                    failed_keys.update(records.keys())
 
             current_shard = my_shard_id()
             with state_lock:
                 for key in list(store):
+                    if key in failed_keys:
+                        continue
                     if (
                         current_shard is None
                         or shard_for_key_on_ring(key, new_ring) != current_shard
@@ -385,11 +430,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        elif self.path.startswith("/data/"): #if messege contains data
+        elif self.path.startswith("/data/"): #if message contains data
             key = self.path[len("/data/"):]
             length = int(self.headers.get("Content-Length", 0))
             value = self.rfile.read(length)
-            
+
             # return 500 when the shard was empty
             if not shards:
                 self.send_response(500)
@@ -426,6 +471,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             if p["id"] != my_id:
+                # check if the primary node is reachable, if not return 503, service unavailable
                 if not ping_node(p["address"]):
                     self.send_response(503)
                     self.send_header("Content-Length", "0")
@@ -472,20 +518,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        elif self.path.startswith("/internal/replicate/"):
-            key = self.path[len("/internal/replicate/"):]
-            # it reads the request body size
-            length = int(self.headers.get("Content-Length", 0))
-            # it extracts the values linked to the key based on the length we extracted
-            value = self.rfile.read(length)
-            counter = int(self.headers.get("X-Version-Counter", "0"))
-            node_id = int(self.headers.get("X-Version-Node", str(my_id)))
-            apply_record(key, value, (counter, node_id))
+        # elif self.path.startswith("/internal/replicate/"):
+        #     key = self.path[len("/internal/replicate/"):]
+        #     # it reads the request body size
+        #     length = int(self.headers.get("Content-Length", 0))
+        #     # it extracts the values linked to the key based on the length we extracted
+        #     value = self.rfile.read(length)
+        #     counter = int(self.headers.get("X-Version-Counter", "0"))
+        #     node_id = int(self.headers.get("X-Version-Node", str(my_id)))
+        #     apply_record(key, value, (counter, node_id))
 
-            self.send_response(200)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+        #     self.send_response(200)
+        #     self.send_header("Content-Length", "0")
+        #     self.end_headers()
+        #     return
 
         # return 404 not found if the path was invalid
         self.send_response(404)
@@ -497,3 +543,4 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8081"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.serve_forever()
+    

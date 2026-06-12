@@ -67,6 +67,8 @@ from .tests.asgn4.test_efficient_rekey_shard_removal import test_efficient_rekey
 from .tests.asgn4.test_node_moves_between_shards import test_node_moves_between_shards
 from .tests.asgn4.test_replication_is_synchronous import test_replication_is_synchronous
 from .tests.asgn4.test_new_node_onboarding import test_new_node_onboarding
+from .tests.asgn4.test_deposed_primary_no_stale_reads import test_deposed_primary_no_stale_reads
+from .tests.asgn4.test_shard_removal_during_partition_no_data_loss import test_shard_removal_during_partition_no_data_loss
 
 #utils
 from .utils.containers import ClusterConductor, ContainerBuilder
@@ -128,6 +130,8 @@ tests = [
     TestCase("test node moves between shards", test_node_moves_between_shards),
     TestCase("test replication is synchronous", test_replication_is_synchronous),
     TestCase("test new node onboarding", test_new_node_onboarding),
+    TestCase("test deposed primary no stale reads", test_deposed_primary_no_stale_reads),
+    TestCase("test shard removal during partition no data loss", test_shard_removal_during_partition_no_data_loss),
 ]
 
 
